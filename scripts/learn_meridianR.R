@@ -59,82 +59,14 @@ truth <- data.frame(
 truth
 
 
-# ---- 0b. Helper functions (run once, no need to study them) -----------------
-#
-# Small helpers to turn Meridian's Python objects into R data frames. They are
-# defined here (rather than in the package) so you can see exactly what they do.
-
-py_helpers <- reticulate::py_run_string("
-def tidy_draws(idata, group, var):
-    # One row per chain x draw x coordinate, e.g. alpha_m by media_channel.
-    return getattr(idata, group)[var].to_dataframe().reset_index()
-
-def dist_params(d):
-    import numpy as np
-    # Unwrap Meridian's per-channel BatchBroadcast wrapper (only that one:
-    # TFP's LogNormal is itself a transformed Normal and must stay as is).
-    inner = d.distribution if type(d).__name__ == 'BatchBroadcast' else d
-    out = {'distribution': type(inner).__name__}
-    params = dict(inner.parameters)
-    if out['distribution'] == 'TransformedDistribution':
-        # e.g. ec_rf = 0.1 + LogNormal(0.7, 0.4)
-        base, bij = inner.distribution, inner.bijector
-        out['distribution'] = type(base).__name__ + ' + ' + type(bij).__name__
-        params = dict(base.parameters)
-        if getattr(bij, 'shift', None) is not None:
-            params['shift'] = bij.shift
-    skip = ('validate_args', 'allow_nan_stats', 'name',
-            'force_probs_to_zero_outside_support')
-    for k, v in params.items():
-        if k in skip or v is None:
-            continue
-        try:
-            out[k] = [float(x) for x in np.atleast_1d(v)]
-        except Exception:
-            out[k] = type(v).__name__   # e.g. a nested distribution/bijector
-    return out
-
-def prior_fields(prior):
-    import dataclasses
-    return [f.name for f in dataclasses.fields(prior)]
-", local = TRUE, convert = FALSE)
-
-# Draws of one parameter from a model's prior or posterior, as a data frame.
-get_draws <- function(model, var, group = c("posterior", "prior")) {
-  group <- match.arg(group)
-  df <- reticulate::py_to_r(py_helpers$tidy_draws(model$inference_data, group, var))
-  names(df)[names(df) == var] <- "value"
-  df$parameter <- var
-  df$group <- group
-  df
-}
-
-# One-row-per-prior table: parameter name, distribution family, parameters.
-# Works on a prior_distribution() or on a model's `prior_broadcast` (the priors
-# after Meridian has expanded them to one per channel / geo / knot).
-prior_table <- function(prior, fields = NULL) {
-  fields <- fields %||% reticulate::py_to_r(py_helpers$prior_fields(prior))
-  rows <- lapply(fields, function(f) {
-    p <- reticulate::py_to_r(py_helpers$dist_params(reticulate::py_get_attr(prior, f)))
-    vals <- p[setdiff(names(p), "distribution")]
-    fmt <- vapply(names(vals), function(k) {
-      v <- vals[[k]]
-      if (is.numeric(v)) {
-        v <- unique(signif(v, 3)) # collapse identical per-channel values
-        paste0(k, "=", paste(v, collapse = "/"))
-      } else {
-        paste0(k, "=<", v, ">")
-      }
-    }, character(1))
-    data.frame(parameter = f, distribution = p$distribution,
-               parameters = paste(fmt, collapse = ", "))
-  })
-  do.call(rbind, rows)
-}
+# ---- 0b. Reusable prior inspection ------------------------------------------
+# `prior_table()` and `model_draws()` are package functions, so the same
+# workflow works in other projects without copying Python introspection code.
 
 # Analytic density of a (scalar) prior on a grid, using R's d*() functions.
 prior_density <- function(prior, field, x = NULL, label = field) {
-  p <- reticulate::py_to_r(py_helpers$dist_params(reticulate::py_get_attr(prior, field)))
+  row <- prior_table(prior, fields = field)
+  p <- c(list(distribution = row$distribution[[1]]), row$parameters[[1]])
   first <- function(k) p[[k]][1]
   dist <- p$distribution
   if (is.null(x)) {
@@ -178,9 +110,6 @@ adstock_weights <- function(alpha, max_lag = 8, type = c("geometric", "binomial"
 
 # Hill saturation, as Meridian defines it on median-scaled media units.
 hill <- function(x, ec, slope) x^slope / (x^slope + ec^slope)
-
-`%||%` <- function(a, b) if (is.null(a)) b else a
-
 
 # ---- 1. The sample data -----------------------------------------------------
 
@@ -306,7 +235,7 @@ spec_default <- model_spec() # every option at Meridian's default
 spec_default # prints the adstock/saturation/prior-type settings
 
 mmm_default <- meridian_model(input, spec_default)
-prior_table(mmm_default$prior_broadcast,
+prior_table(mmm_default,
             fields = c("roi_m", "alpha_m", "ec_m", "slope_m", "eta_m", "sigma"))
 # roi_m is now LogNormal(-3.8, 0.59) instead of LogNormal(0.2, 0.9): a median
 # ROI of exp(-3.8) ~ 0.023 conversions per dollar.
@@ -504,7 +433,7 @@ rhat_summary(mmm)
 plot_rhat(mmm)
 
 # Trace plot for the adstock decay rates: chains should overlap like noise.
-alpha_post <- get_draws(mmm, "alpha_m", "posterior")
+alpha_post <- model_draws(mmm, "alpha_m", "posterior")
 ggplot(alpha_post, aes(draw, value, colour = factor(chain))) +
   geom_line(alpha = 0.6, linewidth = 0.3) +
   facet_wrap(~ media_channel, ncol = 1) +
@@ -567,25 +496,12 @@ rc[rc$metric == "mean", c("channel", "spend_multiplier", "spend", "incremental_o
 # parameters where prior experiments matter most.
 
 pp_vars <- c("alpha_m", "ec_m", "roi_m", "beta_m")
-pp <- do.call(rbind, lapply(pp_vars, function(v) {
-  rbind(get_draws(mmm, v, "prior"), get_draws(mmm, v, "posterior"))
-}))
-# Trim extreme prior tails so the posterior is visible.
-pp <- do.call(rbind, lapply(split(pp, list(pp$parameter, pp$media_channel)), function(d) {
-  d[d$value <= quantile(d$value, 0.99), ]
-}))
-
 truth_long <- rbind(
   data.frame(parameter = "alpha_m", media_channel = truth$channel, value = truth$alpha),
   data.frame(parameter = "ec_m", media_channel = truth$channel, value = truth$ec)
 )
 
-ggplot(pp, aes(value, fill = group)) +
-  geom_density(alpha = 0.4, colour = NA) +
-  geom_vline(data = truth_long, aes(xintercept = value), linetype = "dashed") +
-  facet_wrap(media_channel ~ parameter, scales = "free", ncol = 4) +
-  labs(title = "Prior vs. posterior (dashed = simulation truth)",
-       x = NULL, fill = NULL)
+plot_prior_posterior(mmm, pp_vars, truth = truth_long)
 
 # Contribution share vs. truth:
 post_contrib <- sm[sm$distribution == "posterior" & sm$metric %in% c("mean", "ci_lo", "ci_hi") &
@@ -681,7 +597,7 @@ ggplot(compare_wide, aes(variant, roi.mean, colour = variant)) +
 
 # Adstock posterior by variant vs. truth.
 alpha_cmp <- do.call(rbind, lapply(names(models), function(nm) {
-  d <- get_draws(models[[nm]], "alpha_m", "posterior")
+  d <- model_draws(models[[nm]], "alpha_m", "posterior")
   d$variant <- nm
   d
 }))
@@ -731,6 +647,6 @@ model_report(mmm, file.path(tempdir(), "meridian_summary.html"))
 # The `meridian` object is the raw Python module. For example, the full list
 # of fields on the prior container, or the adstock functions available:
 
-reticulate::py_to_r(py_helpers$prior_fields(default_prior))
+prior_table(default_prior)$parameter
 meridian$constants$ADSTOCK_DECAY_FUNCTIONS
 mmm$model_spec$adstock_decay_spec

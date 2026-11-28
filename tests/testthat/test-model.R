@@ -5,6 +5,22 @@ test_that("priors and model_spec construct", {
 
   spec <- model_spec(prior = p, max_lag = 4, media_effects_dist = "log_normal")
   expect_s3_class(spec, "meridian_model_spec")
+
+  tbl <- prior_table(p, fields = "roi_m")
+  expect_s3_class(tbl, "tbl_df")
+  expect_equal(tbl$parameter, "roi_m")
+  expect_length(tbl$distribution, 1)
+  expect_true(length(tbl$parameters[[1]]) > 0)
+  expect_gt(nrow(prior_table(prior_distribution())), 0)
+
+  vector_prior <- prior_distribution(
+    alpha_m = prior_beta(c(2, 3), c(4, 5))
+  )
+  vector_row <- prior_table(vector_prior, fields = "alpha_m")
+  expect_equal(
+    unlist(vector_row$parameters[[1]]$concentration1),
+    c(2, 3)
+  )
 })
 
 test_that("model_spec forwards prior types and adstock options", {
@@ -31,10 +47,20 @@ test_that("meridian_model builds and samples the prior", {
   )
   mmm <- meridian_model(input, model_spec(max_lag = 4))
   expect_s3_class(mmm, "meridian_model")
+  effective_priors <- prior_table(mmm, fields = c("roi_m", "alpha_m"))
+  expect_equal(effective_priors$parameter, c("roi_m", "alpha_m"))
   expect_false("posterior" %in% model_groups(mmm))
 
   sample_prior(mmm, 20)
   expect_true("prior" %in% model_groups(mmm))
+
+  draws <- model_draws(mmm, "alpha_m", group = "prior")
+  expect_s3_class(draws, "tbl_df")
+  expect_true(all(c("chain", "draw", "value", "parameter", "group") %in%
+    names(draws)))
+  expect_true(any(grepl("channel", names(draws))))
+  expect_equal(unique(draws$parameter), "alpha_m")
+  expect_equal(unique(draws$group), "prior")
 })
 
 test_that("save_model / load_model round-trip in both formats", {

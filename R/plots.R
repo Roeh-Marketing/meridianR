@@ -185,3 +185,130 @@ plot_rhat <- function(model, bad_rhat_threshold = 1.1) {
     labs(x = NULL, y = "Max R-hat", title = "Convergence: max R-hat by parameter") +
     theme_meridian()
 }
+
+#' Plot prior and posterior draws for model parameters
+#'
+#' Draws are sampled by Meridian and returned in a density plot, faceted by
+#' parameter and any Meridian coordinates (for example, media channel). Use
+#' `truth` to add known values from a simulation or experiment.
+#'
+#' @param model A `meridian_model` with prior and posterior draws.
+#' @param parameters Character vector of variables to plot.
+#' @param truth Optional data frame with `parameter` and numeric `value`
+#'   columns. Add coordinate columns, such as `media_channel`, to provide
+#'   different reference values for different coordinates. If omitted,
+#'   parameter-level values are repeated across their coordinates.
+#' @param adjust Bandwidth adjustment passed to [ggplot2::geom_density()].
+#'
+#' @return A ggplot object.
+#' @seealso [model_draws()], [prior_table()]
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' plot_prior_posterior(mmm, c("alpha_m", "ec_m"))
+#' }
+plot_prior_posterior <- function(model, parameters, truth = NULL, adjust = 1) {
+  if (!is.character(parameters) || !length(parameters) || anyNA(parameters) ||
+      any(!nzchar(parameters))) {
+    cli::cli_abort("{.arg parameters} must contain one or more variable names.")
+  }
+  if (!is.numeric(adjust) || length(adjust) != 1L || is.na(adjust) || adjust <= 0) {
+    cli::cli_abort("{.arg adjust} must be one positive number.")
+  }
+
+  draw_frames <- lapply(parameters, function(parameter) {
+    do.call(rbind, lapply(c("prior", "posterior"), function(group) {
+      model_draws(model, parameter, group = group)
+    }))
+  })
+  draw_columns <- unique(unlist(lapply(draw_frames, names), use.names = FALSE))
+  draw_frames <- lapply(draw_frames, function(d) {
+    for (column in setdiff(draw_columns, names(d))) d[[column]] <- NA
+    d[draw_columns]
+  })
+  draws <- do.call(rbind, draw_frames)
+  draws <- tibble::as_tibble(draws)
+
+  coordinates <- setdiff(
+    names(draws), c("chain", "draw", "value", "parameter", "group")
+  )
+  for (coordinate in coordinates) {
+    if (anyNA(draws[[coordinate]])) {
+      draws[[coordinate]] <- as.character(draws[[coordinate]])
+      draws[[coordinate]][is.na(draws[[coordinate]])] <- "(all)"
+    }
+  }
+  facet_vars <- c("parameter", coordinates)
+  facet_formula <- stats::reformulate(facet_vars)
+
+  group_vars <- c(facet_vars, "group")
+  draw_groups <- split(draws, interaction(draws[group_vars], drop = TRUE))
+  is_constant <- vapply(
+    draw_groups,
+    function(d) length(unique(d$value[is.finite(d$value)])) < 2L,
+    logical(1)
+  )
+  constant_draws <- do.call(rbind, lapply(draw_groups[is_constant], function(d) {
+    row <- d[1, c(facet_vars, "group"), drop = FALSE]
+    row$value <- d$value[which(is.finite(d$value))[1]]
+    row
+  }))
+  if (is.null(constant_draws)) {
+    constant_draws <- draws[FALSE, c(facet_vars, "group"), drop = FALSE]
+    constant_draws$value <- numeric()
+  }
+  density_draws <- do.call(rbind, draw_groups[!is_constant])
+  if (is.null(density_draws)) density_draws <- draws[FALSE, , drop = FALSE]
+
+  p <- ggplot()
+  if (nrow(density_draws)) {
+    p <- p + geom_density(
+      data = density_draws,
+      aes(x = .data$value, fill = .data$group),
+      alpha = 0.4, colour = NA, adjust = adjust
+    )
+  }
+  if (nrow(constant_draws)) {
+    p <- p + geom_vline(
+      data = constant_draws,
+      aes(xintercept = .data$value, colour = .data$group),
+      linetype = "solid"
+    )
+  }
+  p <- p +
+    facet_wrap(facet_formula, scales = "free") +
+    scale_fill_manual(values = c(prior = "#4C72B0", posterior = "#C44E52")) +
+    scale_colour_manual(values = c(prior = "#4C72B0", posterior = "#C44E52"), guide = "none") +
+    labs(
+      title = "Prior and posterior draws",
+      x = NULL, y = "Density", fill = NULL
+    ) +
+    theme_meridian()
+
+  if (!is.null(truth)) {
+    if (!is.data.frame(truth) ||
+        !all(c("parameter", "value") %in% names(truth)) ||
+        !is.numeric(truth$value) || anyNA(truth$value)) {
+      cli::cli_abort(
+        "{.arg truth} must be a data frame with `parameter` and numeric `value` columns."
+      )
+    }
+    if (!all(setdiff(names(truth), "value") %in% facet_vars)) {
+      cli::cli_abort("{.arg truth} can only use parameter and model coordinate columns.")
+    }
+    panel_data <- unique(draws[facet_vars])
+    join_by <- intersect(facet_vars, names(truth))
+    truth <- merge(truth, panel_data, by = join_by, all = FALSE)
+    if (nrow(truth)) {
+      p <- p + geom_vline(
+        data = truth,
+        aes(xintercept = .data$value),
+        inherit.aes = FALSE,
+        linetype = "dashed",
+        colour = "grey30"
+      )
+    }
+  }
+  p
+}

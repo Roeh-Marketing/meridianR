@@ -125,7 +125,10 @@ install_meridian <- function(envname = "r-meridian",
     }
   )
 
-  options(meridianR.virtualenv = envname)
+  options(
+    meridianR.virtualenv = envname,
+    meridianR.meridian_version = meridian_version
+  )
   if (!is.null(backend)) options(meridianR.backend = backend)
 
   cli::cli_alert_success("Installed {.val {pkg}} into virtualenv {.val {envname}}.")

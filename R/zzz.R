@@ -14,14 +14,21 @@
   # hint reticulate to use it (this only records a preference; Python is not
   # started here).
   venv <- getOption("meridianR.virtualenv", default = "r-meridian")
-  if (nzchar(venv) && reticulate::virtualenv_exists(venv)) {
+  has_meridian_env <- nzchar(venv) && reticulate::virtualenv_exists(venv)
+  if (has_meridian_env) {
     try(reticulate::use_virtualenv(venv, required = FALSE), silent = TRUE)
   }
 
-  # Declare the Python dependency so reticulate can provision an environment
-  # automatically on first use when no persistent environment (or an interpreter
-  # set via RETICULATE_PYTHON) is configured.
-  reticulate::py_require(meridian_pip_spec(meridian_version = meridian_default_version))
+  # Declare the Python dependency for reticulate's automatic environment only
+  # when no persistent Meridian environment exists. Respect an explicit
+  # version selection so a supported older release is not replaced by default.
+  if (!has_meridian_env) {
+    meridian_version <- getOption(
+      "meridianR.meridian_version",
+      default = Sys.getenv("MERIDIAN_VERSION", unset = meridian_default_version)
+    )
+    reticulate::py_require(meridian_pip_spec(meridian_version = meridian_version))
+  }
 
   # Populate the module handle declared in tethers.R with a lazy proxy. The
   # `<<-` superassignment updates the namespace binding while it is still
