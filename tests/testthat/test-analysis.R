@@ -30,6 +30,15 @@ test_that("plot_* functions return ggplot objects", {
   expect_s3_class(plot_hill_curves(mmm), "ggplot")
   expect_s3_class(plot_adstock_decay(mmm), "ggplot")
   expect_s3_class(plot_rhat(mmm), "ggplot")
+  expect_s3_class(
+    plot_prior_posterior(
+      mmm, "alpha_m",
+      truth = data.frame(parameter = "alpha_m", media_channel = "TV", value = 0.55)
+    ),
+    "ggplot"
+  )
+  expect_s3_class(plot_prior_posterior(mmm, "slope_m"), "ggplot")
+  expect_s3_class(plot_prior_posterior(mmm, c("alpha_m", "tau_g")), "ggplot")
 })
 
 test_that("autoplot dispatches by type and validates it", {

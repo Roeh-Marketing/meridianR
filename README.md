@@ -73,6 +73,10 @@ walkthrough, and `scripts/learn_meridianR.R` in the source repository for a
 guided tour of every prior (including adstock) with prior-vs-posterior
 experiments.
 
+Inspect configured or model-expanded priors with `prior_table()`, extract tidy
+prior/posterior draws with `model_draws()`, and compare distributions with
+`plot_prior_posterior()`.
+
 ## Choosing the Python environment
 
 Meridian needs Python 3.11--3.13, and `install_meridian()` provisions it together

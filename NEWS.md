@@ -6,6 +6,9 @@ Initial development release (data and modeling core).
   Meridian 2.2.1 release, with supported versions constrained to 1.7.1--2.2.1.
 * Added compatibility adapters for Meridian's renamed R-hat fields and
   backend-specific prior numeric precision.
+* Added `prior_table()` for inspecting configured and effective priors,
+  `model_draws()` for tidy prior/posterior draws, and
+  `plot_prior_posterior()` for visual comparison.
 * Meridian's version is checked when it is first imported: meridianR warns
   (class `meridianR_version_warning`) if the active release is outside the
   tested window.
