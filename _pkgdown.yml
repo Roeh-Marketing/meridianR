@@ -33,6 +33,15 @@ reference:
   - fit.meridian_model
   - summary.meridian_model
   - save_model
+- title: Prior exploration
+  desc: Inspect priors and check what they imply before fitting.
+  contents:
+  - prior_table
+  - model_draws
+  - prior_predictive
+  - plot_prior_predictive
+  - plot_prior_posterior
+  - run_prior_workbench
 - title: Analysis
   desc: Tidy per-channel metrics and curves from a fitted model.
   contents:

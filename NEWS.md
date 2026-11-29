@@ -9,6 +9,18 @@ Initial development release (data and modeling core).
 * Added `prior_table()` for inspecting configured and effective priors,
   `model_draws()` for tidy prior/posterior draws, and
   `plot_prior_posterior()` for visual comparison.
+* Added `prior_predictive()` and `plot_prior_predictive()` to inspect expected
+  KPI outcomes implied by prior draws before model fitting.
+* Added `run_prior_workbench()`, an optional local Shiny app for data mapping,
+  contribution-prior exploration, prior outcome checks, and R code export.
+* meridianR now bundles an Agent Skill, `meridianr`, in `inst/skills/`. It
+  covers setup, data input, priors, effective-prior inspection, prior-only
+  checks, fitting and scenario comparison, and the workbench. btw discovers it
+  when meridianR is attached; `btw::btw_skill_install_package("meridianR")`
+  installs it into a project. Tests check its frontmatter, that its R examples
+  parse, and that every function it names is exported.
+* The pkgdown reference index gains a "Prior exploration" section, and
+  `R CMD build` now ignores all local `.meridian-*-env` test environments.
 * Meridian's version is checked when it is first imported: meridianR warns
   (class `meridianR_version_warning`) if the active release is outside the
   tested window.
