@@ -25,9 +25,11 @@ R; Meridian runs the model in Python.
 3. **Sampling changes the model in place.** `sample_prior()`,
    `sample_posterior()` and `fit()` add draws to the model object and return it
    invisibly. Build a new `meridian_model()` for each scenario.
-4. **Check priors before fitting.** A prior check needs only `sample_prior()`,
-   which takes seconds; MCMC takes minutes. Priors often drive ROI and
-   contribution more than the data do.
+4. **Check priors before fitting.** Prior shapes and the adstock and Hill
+   curves they imply need no Python (`plot_prior_density()`,
+   `plot_implied_adstock()`, `plot_implied_hill()`). Outcome and channel checks
+   need only `sample_prior()`, which takes seconds; MCMC takes minutes. Priors
+   often drive ROI and contribution more than the data do.
 5. **Describe the outcome interval correctly.** When you show
    `plot_prior_predictive()` or `prior_predictive()` results, say: "The interval
    represents uncertainty in the expected outcome across prior parameter draws
@@ -47,9 +49,11 @@ R; Meridian runs the model in Python.
 | Map a data frame into Meridian input data | [references/data-input.md](references/data-input.md) |
 | Choose priors and model options (adstock, Hill, knots, prior types) | [references/priors.md](references/priors.md) |
 | See which priors the model will actually use, and why they can differ | [references/inspect-priors.md](references/inspect-priors.md) |
+| Picture adstock and Hill priors as curves, without Python | [references/curves.md](references/curves.md) |
 | Run prior-only checks and explain the outcome interval | [references/prior-checks.md](references/prior-checks.md) |
 | Fit, diagnose, and compare prior scenarios | [references/fit-and-compare.md](references/fit-and-compare.md) |
-| The workbench app, and turning a reviewed configuration into code | [references/workbench.md](references/workbench.md) |
+| Record scenarios as a configuration and turn it into a script | [references/config-to-code.md](references/config-to-code.md) |
+| The workbench app | [references/workbench.md](references/workbench.md) |
 
 ## Minimal workflow
 
@@ -77,10 +81,11 @@ spec <- model_spec(
 )
 
 mmm <- meridian_model(input, spec)
-prior_table(mmm, fields = c("contribution_m", "alpha_m", "ec_m"))
+prior_table(mmm, compare = TRUE)   # effective priors, and what Meridian changed
 
 # Prior-only check: seconds, no MCMC.
 sample_prior(mmm, n_draws = 500, seed = 2025)
+prior_metrics(mmm)                 # prior ROI and % contribution by channel
 plot_prior_predictive(mmm)
 
 # Fit once the priors look sensible.

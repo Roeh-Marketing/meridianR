@@ -4,7 +4,7 @@
 \alias{prior_table}
 \title{Inspect a Meridian prior or model's effective priors}
 \usage{
-prior_table(x, fields = NULL)
+prior_table(x, fields = NULL, compare = FALSE)
 }
 \arguments{
 \item{x}{A \code{meridian_prior} from \code{\link[=prior_distribution]{prior_distribution()}} or a
@@ -12,19 +12,40 @@ prior_table(x, fields = NULL)
 
 \item{fields}{Optional prior field names to include. By default all fields
 are returned.}
+
+\item{compare}{For a model only: add the configured prior
+(\code{configured_distribution}, \code{configured_parameters}), whether Meridian
+changed it (\code{changed}), and a short explanation (\code{note}).}
 }
 \value{
-A tibble with \code{parameter}, \code{distribution}, and \code{parameters} columns.
+A tibble with \code{parameter}, \code{distribution}, and \code{parameters} columns,
+plus the comparison columns when \code{compare = TRUE}.
 }
 \description{
 Returns one row per prior field. \code{parameters} is a named list-column, so
 vector-valued and channel-specific parameter values remain intact.
 }
+\details{
+For a model, the table shows Meridian's broadcast priors: the priors the
+model will actually sample from, after Meridian expands them to one per
+channel, geo or knot and applies data-dependent rules. Two rules change the
+prior itself:
+\itemize{
+\item For a non-revenue KPI without \code{revenue_per_kpi}, when every paid channel
+uses the default ROI prior, \code{roi_m} (and \code{roi_rf}) is replaced by a prior
+derived from total media contribution; see \code{\link[=roi_prior_from_contribution]{roi_prior_from_contribution()}}.
+\item For a national model, the geo-level priors (\code{tau_g_excl_baseline},
+\verb{eta_*}, \verb{xi_*}) are fixed at zero.
+}
+
+Use \code{compare = TRUE} to see the configured prior next to the effective one.
+}
 \examples{
 \dontrun{
 prior_table(prior_distribution(roi_m = prior_lognormal(0.2, 0.9)))
+prior_table(mmm, fields = c("roi_m", "alpha_m"), compare = TRUE)
 }
 }
 \seealso{
-\code{\link[=prior_distribution]{prior_distribution()}}, \code{\link[=model_draws]{model_draws()}}
+\code{\link[=prior_distribution]{prior_distribution()}}, \code{\link[=model_draws]{model_draws()}}, \code{\link[=prior_fields]{prior_fields()}}
 }

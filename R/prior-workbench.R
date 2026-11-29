@@ -30,7 +30,7 @@ run_prior_workbench <- function(data = NULL, launch.browser = interactive()) {
     shiny::tags$head(shiny::tags$style(shiny::HTML(
       "body { background:#f4f6f7; color:#263039; } .container-fluid { max-width:1450px; }\n       .well { background:white; border:1px solid #dce2e5; border-radius:8px; box-shadow:none; }\n       .btn-primary { background:#28745f; border-color:#28745f; }\n       h1,h2,h3 { font-weight:500; letter-spacing:-.02em; }\n       .workbench-note { background:#e4f2ec; border-radius:6px; padding:10px 12px; margin:10px 0; }\n       pre { border:0; border-radius:6px; background:#f7f9f9; font-size:12px; }\n       .shiny-output-error { color:#9b3b35; }"
     ))),
-    shiny::titlePanel("meridianR · Prior workbench"),
+    shiny::titlePanel("meridianR \u00b7 Prior workbench"),
     shiny::sidebarLayout(
       shiny::sidebarPanel(
         width = 3,
@@ -114,7 +114,7 @@ run_prior_workbench <- function(data = NULL, launch.browser = interactive()) {
     output$data_preview <- shiny::renderTable(utils::head(current_data(), 12))
     output$status <- shiny::renderUI({
       if (!is.null(error_message())) shiny::tags$div(class = "alert alert-danger", error_message())
-      else if (!is.null(result())) shiny::tags$div(class = "workbench-note", "Prior check complete · ", input$draws, " draws · no posterior fit")
+      else if (!is.null(result())) shiny::tags$div(class = "workbench-note", "Prior check complete \u00b7 ", input$draws, " draws \u00b7 no posterior fit")
       else shiny::tags$div(class = "workbench-note", "Map your columns, set prior parameters, then run the prior check.")
     })
 

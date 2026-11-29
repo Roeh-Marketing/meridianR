@@ -17,6 +17,7 @@ Imports:
     cli,
     generics,
     ggplot2,
+    jsonlite,
     reticulate (>= 1.41.0),
     rlang,
     scales,

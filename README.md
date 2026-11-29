@@ -73,12 +73,32 @@ walkthrough, and `scripts/learn_meridianR.R` in the source repository for a
 guided tour of every prior (including adstock) with prior-vs-posterior
 experiments.
 
-Inspect configured or model-expanded priors with `prior_table()`, extract tidy
-prior/posterior draws with `model_draws()`, and compare distributions with
-`plot_prior_posterior()`. For an outcome-level check before fitting, use
-`prior_predictive()` and `plot_prior_predictive()` to see the KPI implied by
-the prior draws beside the observed KPI. This interval reflects uncertainty in
-the expected outcome, without observation-level likelihood noise.
+## Exploring priors before fitting
+
+The `prior_*()` constructors return plain R objects, so priors can be studied
+without starting Python:
+
+```r
+prior_fields()                                       # every prior, its role and default
+plot_prior_density(list(contribution_m = prior_beta(c(TV = 3, Search = 2), c(20, 30))))
+plot_implied_adstock(prior_beta(1, 3), max_lag = 8)  # carryover the alpha prior allows
+plot_implied_hill(prior_truncated_normal(0.8, 0.8, 0.1, 10))
+roi_prior_from_contribution(sales$conversions, sales[c("tv_spend", "search_spend")])
+```
+
+With a model, `prior_table(mmm, compare = TRUE)` shows the priors Meridian will
+actually sample and flags those it changed, such as the ROI prior it replaces
+for a non-revenue KPI. After `sample_prior()` (seconds, no MCMC),
+`prior_metrics()` gives prior ROI and share of KPI by channel, and
+`prior_predictive()` / `plot_prior_predictive()` compare the prior expected KPI
+with the observed KPI. That interval reflects uncertainty in the expected
+outcome, without observation-level likelihood noise. After fitting,
+`model_draws()` and `plot_prior_posterior()` show how far the data moved each
+prior.
+
+To review several prior scenarios and keep them reproducible, record them in a
+`meridian_config()`, save it with `write_config()`, and generate a script with
+`config_code()`.
 
 To explore a model interactively, launch the optional Shiny workbench with
 `run_prior_workbench()`. It starts with the simulated `sales` data (or accepts

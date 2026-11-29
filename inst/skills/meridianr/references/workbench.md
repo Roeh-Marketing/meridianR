@@ -36,8 +36,10 @@ plot_prior_predictive(mmm)
 
 ## Turning a reviewed configuration into a project script
 
-When the user has reviewed a configuration in the app (or describes one in
-words), write a script that:
+The user has reviewed a configuration in the app, or describes one in words. If
+the choices fit a `meridian_config()` (paid media, controls, priors, model
+options), build one and call `config_code()`; see `config-to-code.md`.
+Otherwise write a script by hand that:
 
 1. Starts with `reticulate::use_virtualenv("r-meridian", required = TRUE)` and
    `library(meridianR)`.

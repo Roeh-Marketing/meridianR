@@ -13,6 +13,26 @@ Initial development release (data and modeling core).
   KPI outcomes implied by prior draws before model fitting.
 * Added `run_prior_workbench()`, an optional local Shiny app for data mapping,
   contribution-prior exploration, prior outcome checks, and R code export.
+* **Breaking:** the `prior_*()` constructors now return a pure-R
+  `meridian_dist` object instead of a Python distribution. Priors print, plot,
+  and save without Python; `prior_distribution()` converts them, and the new
+  `as_tfd()` returns the Python distribution for code that needs it.
+* New pure-R prior tools: `prior_fields()` (all 36 Meridian prior fields with
+  their defaults), `prior_density()` and `plot_prior_density()`,
+  `adstock_weights()` and `hill_saturation()` (Meridian's formulas),
+  `implied_adstock()` / `implied_hill()` with `plot_implied_adstock()` /
+  `plot_implied_hill()` for prior-implied curves, and
+  `roi_prior_from_contribution()`, which reproduces the ROI prior Meridian uses
+  for a non-revenue KPI without `revenue_per_kpi`.
+* `prior_table(model, compare = TRUE)` shows the configured prior next to the
+  effective one and explains what Meridian changed.
+* `prior_metrics()` gives prior ROI and share of KPI by channel from prior
+  draws alone, on every supported Meridian release.
+* New model configurations: `meridian_config()` and `config_scenario()` record
+  the column mapping, prior scenarios and settings; `write_config()` /
+  `read_config()` save them as JSON or YAML; `config_code()` writes a
+  reproducible script; `config_model()` builds the model.
+* `%||%` is now imported from rlang, so meridianR no longer needs R 4.4 for it.
 * meridianR now bundles an Agent Skill, `meridianr`, in `inst/skills/`. It
   covers setup, data input, priors, effective-prior inspection, prior-only
   checks, fitting and scenario comparison, and the workbench. btw discovers it
