@@ -17,6 +17,7 @@
 #    6. Fitting, convergence diagnostics, standard summaries and charts
 #    7. Prior vs. posterior: what did the data teach the model?
 #    8. A small experiment harness for changing priors and comparing models
+#    9. The same exploration in the prior workbench app, and saving a setup
 #
 #  The `sales` data is simulated, so we KNOW the true answers. That makes it a
 #  good sandbox for prior experiments: you can see whether a prior moves the
@@ -59,57 +60,18 @@ truth <- data.frame(
 truth
 
 
-# ---- 0b. Reusable prior inspection ------------------------------------------
-# `prior_table()` and `model_draws()` are package functions, so the same
-# workflow works in other projects without copying Python introspection code.
-
-# Analytic density of a (scalar) prior on a grid, using R's d*() functions.
-prior_density <- function(prior, field, x = NULL, label = field) {
-  row <- prior_table(prior, fields = field)
-  p <- c(list(distribution = row$distribution[[1]]), row$parameters[[1]])
-  first <- function(k) p[[k]][1]
-  dist <- p$distribution
-  if (is.null(x)) {
-    x <- switch(dist,
-      Uniform         = seq(first("low"), first("high"), length.out = 400),
-      Beta            = seq(0.001, 0.999, length.out = 400),
-      LogNormal       = seq(1e-4, qlnorm(0.995, first("loc"), first("scale")), length.out = 400),
-      HalfNormal      = seq(0, 3 * first("scale"), length.out = 400),
-      Normal          = first("loc") + seq(-3, 3, length.out = 400) * first("scale"),
-      TruncatedNormal = seq(first("low"), min(first("high"), first("loc") + 4 * first("scale")), length.out = 400),
-      Deterministic   = first("loc"),
-      seq(0, 1, length.out = 2)
-    )
-  }
-  y <- switch(dist,
-    Uniform    = dunif(x, first("low"), first("high")),
-    Beta       = dbeta(x, first("concentration1"), first("concentration0")),
-    LogNormal  = dlnorm(x, first("loc"), first("scale")),
-    HalfNormal = 2 * dnorm(x, 0, first("scale")),
-    Normal     = dnorm(x, first("loc"), first("scale")),
-    TruncatedNormal = {
-      m <- first("loc"); s <- first("scale"); lo <- first("low"); hi <- first("high")
-      ifelse(x < lo | x > hi, 0,
-             dnorm(x, m, s) / (pnorm(hi, m, s) - pnorm(lo, m, s)))
-    },
-    Deterministic = NA_real_, # a point mass; drawn as a vertical line
-    rep(NA_real_, length(x))
-  )
-  data.frame(parameter = label, distribution = dist, x = x, density = y)
-}
-
-# Adstock weight at lag l, relative to lag 0 -- Meridian's exact formulas
-# (meridian.model.adstock_hill.compute_decay_weights). Meridian then
-# normalizes the weights over the window 0..max_lag so they sum to 1.
-adstock_weights <- function(alpha, max_lag = 8, type = c("geometric", "binomial")) {
-  type <- match.arg(type)
-  l <- 0:max_lag
-  W <- max_lag + 1 # window size
-  if (type == "geometric") alpha^l else (1 - l / W)^(1 / alpha - 1)
-}
-
-# Hill saturation, as Meridian defines it on median-scaled media units.
-hill <- function(x, ec, slope) x^slope / (x^slope + ec^slope)
+# ---- 0b. Reusable prior tools ------------------------------------------------
+# Everything below uses exported meridianR functions, so the same workflow
+# works in other projects:
+#   prior_fields()                    every prior field, its role and default
+#   prior_density(), plot_prior_density()      what a prior looks like (pure R)
+#   adstock_weights(), hill_saturation()       Meridian's curve formulas
+#   implied_adstock(), plot_implied_adstock()  curves an alpha prior allows
+#   implied_hill(), plot_implied_hill()        curves ec / slope priors allow
+#   roi_prior_from_contribution()     the ROI prior Meridian uses for this KPI
+#   prior_table(model, compare = TRUE)         what Meridian actually samples
+#   prior_metrics(), plot_prior_predictive()   prior checks, no MCMC
+# None of the pure-R ones need Python.
 
 # ---- 1. The sample data -----------------------------------------------------
 
@@ -195,32 +157,21 @@ input
 # KPI scale (population-scaled and standardized), which is why e.g. gamma_c has
 # a generic Normal(0, 5).
 
-default_prior <- prior_distribution()
-prior_table(default_prior)
+prior_fields() # the same list as a table, with Meridian's defaults
+
+defaults <- setNames(prior_fields()$default, prior_fields()$field)
 
 # Picture the key paid-media priors. (slope_m is a point mass at 1.)
 media_fields <- c("alpha_m", "ec_m", "slope_m", "roi_m", "mroi_m",
                   "contribution_m", "beta_m", "eta_m")
-dens <- do.call(rbind, lapply(media_fields, prior_density, prior = default_prior))
-point_mass <- dens[dens$distribution == "Deterministic", ]
-
-ggplot(dens[!is.na(dens$density), ], aes(x, density)) +
-  geom_area(fill = "#4C72B0", alpha = 0.3) +
-  geom_line(colour = "#4C72B0") +
-  geom_vline(data = point_mass, aes(xintercept = x), colour = "#4C72B0", linewidth = 1) +
-  facet_wrap(~ parameter, scales = "free", ncol = 4) +
+plot_prior_density(defaults[media_fields], show_default = FALSE) +
   labs(title = "Meridian's default paid-media priors",
-       subtitle = "slope_m is fixed at 1 (vertical line)", x = NULL, y = "Density")
+       subtitle = "slope_m is fixed at 1 (vertical line)")
 
 # And the baseline / control / noise priors.
 other_fields <- c("knot_values", "tau_g_excl_baseline", "gamma_c", "xi_c", "sigma")
-dens2 <- do.call(rbind, lapply(other_fields, prior_density, prior = default_prior))
-ggplot(dens2, aes(x, density)) +
-  geom_area(fill = "#55A868", alpha = 0.3) +
-  geom_line(colour = "#55A868") +
-  facet_wrap(~ parameter, scales = "free", ncol = 3) +
-  labs(title = "Default baseline, control and noise priors (scaled KPI units)",
-       x = NULL, y = "Density")
+plot_prior_density(defaults[other_fields], show_default = FALSE) +
+  labs(title = "Default baseline, control and noise priors (scaled KPI units)")
 
 
 # ---- 3b. What Meridian ACTUALLY uses for this dataset ------------------------
@@ -236,9 +187,12 @@ spec_default # prints the adstock/saturation/prior-type settings
 
 mmm_default <- meridian_model(input, spec_default)
 prior_table(mmm_default,
-            fields = c("roi_m", "alpha_m", "ec_m", "slope_m", "eta_m", "sigma"))
+            fields = c("roi_m", "alpha_m", "ec_m", "slope_m", "eta_m", "sigma"),
+            compare = TRUE)
 # roi_m is now LogNormal(-3.8, 0.59) instead of LogNormal(0.2, 0.9): a median
-# ROI of exp(-3.8) ~ 0.023 conversions per dollar.
+# ROI of exp(-3.8) ~ 0.023 conversions per dollar. The `changed` and `note`
+# columns flag it. The same prior, computed in R without building a model:
+roi_prior_from_contribution(sales$conversions, sales[c("tv_spend", "search_spend")])
 
 # The default number of baseline knots for a GEO model is one per time period
 # (104 here). That is very flexible and can slow convergence. We will use
@@ -264,10 +218,9 @@ reticulate::py_to_r(mmm_default$knot_info$n_knots)
 
 alphas <- c(0.1, 0.3, 0.5, 0.7, 0.9)
 decay_grid <- do.call(rbind, lapply(c("geometric", "binomial"), function(type) {
-  do.call(rbind, lapply(alphas, function(a) {
-    data.frame(type = type, alpha = factor(a), lag = 0:8,
-               weight = adstock_weights(a, max_lag = 8, type = type))
-  }))
+  w <- adstock_weights(alphas, max_lag = 8, decay = type) # one row per alpha
+  data.frame(type = type, alpha = factor(rep(alphas, ncol(w))),
+             lag = rep(0:8, each = length(alphas)), weight = as.vector(w))
 }))
 ggplot(decay_grid, aes(lag, weight, colour = alpha)) +
   geom_line() + geom_point(size = 1) +
@@ -281,9 +234,9 @@ ggplot(decay_grid, aes(lag, weight, colour = alpha)) +
 lag_grid <- do.call(rbind, lapply(c(4, 8, 13), function(L) {
   rbind(
     data.frame(max_lag = factor(L), type = "geometric", lag = 0:L,
-               weight = adstock_weights(0.5, L, "geometric")),
+               weight = unname(adstock_weights(0.5, L, "geometric"))),
     data.frame(max_lag = factor(L), type = "binomial", lag = 0:L,
-               weight = adstock_weights(0.5, L, "binomial"))
+               weight = unname(adstock_weights(0.5, L, "binomial")))
   )
 }))
 ggplot(lag_grid, aes(lag, weight, colour = max_lag)) +
@@ -293,44 +246,27 @@ ggplot(lag_grid, aes(lag, weight, colour = max_lag)) +
        x = "Weeks after exposure", y = "Weight relative to week 0")
 
 # The PRIOR on alpha translates into a prior over decay curves. The default
-# Uniform(0, 1) is deliberately vague. Compare some alternatives you might try:
+# Uniform(0, 1) is deliberately vague. Compare some alternatives you might try;
+# dashed lines are the true TV / Search decay curves.
 alpha_priors <- list(
-  "Uniform(0,1)  [default]"     = function(n) runif(n),
-  "Beta(1,3)  short carryover"  = function(n) rbeta(n, 1, 3),
-  "Beta(3,1)  long carryover"   = function(n) rbeta(n, 3, 1),
-  "Beta(5,5)  centred on 0.5"   = function(n) rbeta(n, 5, 5)
+  "Uniform(0,1)  [default]"     = prior_uniform(0, 1),
+  "Beta(1,3)  short carryover"  = prior_beta(1, 3),
+  "Beta(3,1)  long carryover"   = prior_beta(3, 1),
+  "Beta(5,5)  centred on 0.5"   = prior_beta(5, 5)
 )
-set.seed(SEED)
-implied <- do.call(rbind, lapply(names(alpha_priors), function(nm) {
-  a <- alpha_priors[[nm]](4000)
-  w <- t(vapply(a, adstock_weights, numeric(9), max_lag = 8, type = "geometric"))
-  data.frame(prior = nm, lag = 0:8,
-             median = apply(w, 2, median),
-             lo = apply(w, 2, quantile, 0.05),
-             hi = apply(w, 2, quantile, 0.95))
-}))
-ggplot(implied, aes(lag, median)) +
-  geom_ribbon(aes(ymin = lo, ymax = hi), fill = "#4C72B0", alpha = 0.25) +
-  geom_line(colour = "#4C72B0") +
-  facet_wrap(~ prior) +
-  labs(title = "Prior-implied geometric decay curves (median and 90% band)",
-       subtitle = "Truth for this data: TV alpha = 0.55, Search alpha = 0.30",
-       x = "Weeks after exposure", y = "Weight relative to week 0")
+for (nm in names(alpha_priors)) {
+  print(plot_implied_adstock(alpha_priors[[nm]], max_lag = 8, seed = SEED,
+                             truth = setNames(truth$alpha, truth$channel)) +
+          labs(title = paste("Prior-implied decay:", nm)))
+}
 
-# Density view of the same alpha priors:
-alpha_dens <- data.frame(
-  x = rep(seq(0.001, 0.999, length.out = 300), 4),
-  prior = rep(names(alpha_priors), each = 300)
+# Density view of the same alpha priors, with Meridian's default dashed and
+# the true alphas dotted:
+plot_prior_density(
+  list(alpha_m = prior_beta(c(1, 3, 5), c(3, 1, 5))),
+  channels = c("Beta(1,3)", "Beta(3,1)", "Beta(5,5)"),
+  truth = data.frame(parameter = "alpha_m", value = truth$alpha)
 )
-alpha_dens$density <- with(alpha_dens, ifelse(
-  grepl("Uniform", prior), 1,
-  ifelse(grepl("Beta\\(1,3", prior), dbeta(x, 1, 3),
-  ifelse(grepl("Beta\\(3,1", prior), dbeta(x, 3, 1), dbeta(x, 5, 5)))))
-ggplot(alpha_dens, aes(x, density, colour = prior)) +
-  geom_line() +
-  geom_vline(xintercept = truth$alpha, linetype = "dashed", colour = "grey40") +
-  labs(title = "alpha_m prior options (dashed = true TV / Search alpha)",
-       x = "alpha", y = "Density", colour = NULL)
 
 # How to set these in meridianR. A single value applies to all channels; a
 # vector gives one prior per media channel, in channel order (TV, Search).
@@ -344,30 +280,11 @@ prior_distribution(alpha_m = prior_beta(c(3, 2), c(3, 4))) # TV: Beta(3,3), Sear
 # media. ec_m is the point where the channel reaches HALF its maximum effect.
 # Default: ec_m ~ TruncatedNormal(0.8, 0.8, [0.1, 10]); slope_m fixed at 1.
 
-set.seed(SEED)
-x_media <- seq(0, 4, length.out = 200)
-ec_draws <- {
-  e <- rnorm(20000, 0.8, 0.8)
-  head(e[e > 0.1 & e < 10], 2000)
-}
-hill_prior <- function(label, ec, slope) {
-  curves <- vapply(seq_along(ec), function(i) hill(x_media, ec[i], slope[i]), numeric(length(x_media)))
-  data.frame(prior = label, x = x_media,
-             median = apply(curves, 1, median),
-             lo = apply(curves, 1, quantile, 0.05),
-             hi = apply(curves, 1, quantile, 0.95))
-}
-hill_implied <- rbind(
-  hill_prior("default: slope = 1 (concave)", ec_draws, rep(1, length(ec_draws))),
-  hill_prior("slope ~ LogNormal(0.7, 0.4) (S-shaped allowed)", ec_draws,
-             rlnorm(length(ec_draws), 0.7, 0.4))
-)
-ggplot(hill_implied, aes(x, median)) +
-  geom_ribbon(aes(ymin = lo, ymax = hi), fill = "#C44E52", alpha = 0.2) +
-  geom_line(colour = "#C44E52") +
-  facet_wrap(~ prior) +
-  labs(title = "Prior-implied Hill saturation curves (median and 90% band)",
-       x = "Media units (1 = median weekly level)", y = "Fraction of max effect")
+plot_implied_hill(prior_truncated_normal(0.8, 0.8, 0.1, 10), seed = SEED) +
+  labs(title = "Default: slope = 1 (concave)")
+plot_implied_hill(prior_truncated_normal(0.8, 0.8, 0.1, 10),
+                  slope = prior_lognormal(0.7, 0.4), seed = SEED) +
+  labs(title = "slope ~ LogNormal(0.7, 0.4): S-shaped curves allowed")
 
 # Setting them:
 prior_distribution(
@@ -386,12 +303,14 @@ prior_distribution(
 # and faster convergence (see section 3b).
 spec_base <- model_spec(max_lag = 8, knots = 10)
 
+# prior_metrics() works on every supported Meridian release
+# (summary_metrics(include_posterior = FALSE) needs Meridian 2.2 or later).
 prior_check <- function(spec, n = PRIOR_DRAWS) {
   m <- meridian_model(input, spec)
   sample_prior(m, n, seed = SEED)
-  sm <- summary_metrics(m, include_posterior = FALSE)
   print(plot_prior_predictive(m))
-  sm[sm$metric %in% c("mean", "ci_lo", "ci_hi"),
+  pm <- prior_metrics(m)
+  pm[pm$metric %in% c("mean", "ci_lo", "ci_hi"),
      c("channel", "metric", "roi", "pct_of_contribution")]
 }
 
@@ -632,7 +551,39 @@ do.call(rbind, lapply(names(models), function(nm) {
 # contribution can move a lot. Fit alone cannot tell you which prior is right.
 
 
-# ---- 9. Save, reload, and Meridian's own report -------------------------------
+# ---- 9. The same exploration in the prior workbench ---------------------------
+#
+# run_prior_workbench() puts sections 3 to 8 (up to fitting) in a local Shiny
+# app: map the data, edit the priors, see the curves they allow, run prior
+# checks, and compare saved scenarios. Learn mode explains each step and marks
+# the simulation truth for `sales`. Done returns a meridian_config().
+
+cfg <- run_prior_workbench(learn = TRUE)
+cfg
+write_config(cfg, file.path(tempdir(), "mmm-config.yml")) # plain text
+writeLines(config_code(cfg), file.path(tempdir(), "mmm.R")) # a script
+# run_prior_workbench(config = file.path(tempdir(), "mmm-config.yml")) reopens it.
+
+# The variants from section 8 as a configuration, without the app:
+cfg_variants <- meridian_config(
+  kpi = "conversions", time = "week", geo = "region", population = "population",
+  channels = data.frame(channel = c("TV", "Search"),
+                        media = c("tv_impressions", "search_clicks"),
+                        spend = c("tv_spend", "search_spend")),
+  controls = "price_index", data_source = "package:sales",
+  scenarios = list(
+    baseline = config_scenario(spec = list(max_lag = 8, knots = 10)),
+    informed_contribution = config_scenario(
+      spec = list(max_lag = 8, knots = 10, media_prior_type = "contribution"),
+      priors = list(contribution_m = prior_beta(c(TV = 3, Search = 2), c(TV = 20, Search = 30)))
+    )
+  ),
+  check = list(seed = SEED)
+)
+config_code(cfg_variants)
+
+
+# ---- 10. Save, reload, and Meridian's own report -------------------------------
 #
 # The extension picks the format: .binpb = Meridian's versioned schema format
 # (reloadable by other Meridian versions); .pkl = legacy pickle (same version
@@ -647,11 +598,11 @@ model_report(mmm, file.path(tempdir(), "meridian_summary.html"))
 # browseURL(file.path(tempdir(), "meridian_summary.html"))
 
 
-# ---- 10. Escape hatch: anything in Meridian's Python API -----------------------
+# ---- 11. Escape hatch: anything in Meridian's Python API -----------------------
 #
 # The `meridian` object is the raw Python module. For example, the full list
 # of fields on the prior container, or the adstock functions available:
 
-prior_table(default_prior)$parameter
+prior_fields()$field
 meridian$constants$ADSTOCK_DECAY_FUNCTIONS
 mmm$model_spec$adstock_decay_spec

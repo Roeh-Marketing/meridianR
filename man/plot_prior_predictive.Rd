@@ -12,11 +12,14 @@ plot_prior_predictive(
 )
 }
 \arguments{
-\item{model}{A \code{meridian_model} with prior draws already sampled.}
+\item{model}{A \code{meridian_model} with prior draws already sampled, or the
+tibble returned by \code{\link[=prior_predictive]{prior_predictive()}} (which can be computed once and
+plotted without Python).}
 
 \item{confidence_level}{Width of the central prior interval.}
 
-\item{aggregate_geos, aggregate_times}{Passed to \code{\link[=prior_predictive]{prior_predictive()}}.}
+\item{aggregate_geos, aggregate_times}{Passed to \code{\link[=prior_predictive]{prior_predictive()}} when
+\code{model} is a model; ignored for a tibble.}
 }
 \value{
 A ggplot object.

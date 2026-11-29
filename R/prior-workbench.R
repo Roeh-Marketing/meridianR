@@ -1,185 +1,332 @@
-#' Launch the prior exploration workbench
+#' Launch the prior workbench
 #'
-#' Opens a local Shiny app for mapping a panel data frame into a Meridian model,
-#' setting a contribution prior, and checking prior-implied KPI outcomes before
-#' fitting. The app does not run MCMC. It is an optional companion for exploring
-#' model setup; all selected values are shown as reproducible R code.
+#' Opens a local Shiny app for setting up a Meridian model and checking what its
+#' priors imply before any fitting. The app maps a panel data frame to
+#' Meridian's inputs, edits the model options and the paid-media priors, draws
+#' the adstock and Hill curves the priors allow, runs prior-only checks
+#' ([sample_prior()], [prior_metrics()], [plot_prior_predictive()]), and
+#' compares named prior scenarios. It never runs MCMC.
 #'
-#' @param data A data frame in geo-time long form. Defaults to the package's
-#'   simulated `sales` data, which can be replaced through the file picker.
+#' When you press **Done** (or close the browser tab), the app returns a
+#' [meridian_config()] with the column mapping and the saved scenarios. Save it
+#' with [write_config()], turn it into a script with [config_code()], or build
+#' the model with [config_model()]. The Code tab shows and downloads the same
+#' script.
+#'
+#' Learn mode adds explanations to every tab. With the simulated `sales` data
+#' it also draws the values used to simulate the data, so you can see whether a
+#' prior covers them. Only the adstock rate is directly comparable: the
+#' simulation's Hill curve is defined on spend rather than Meridian's media
+#' units.
+#'
+#' The prior checks start Python and Meridian the first time they run, which
+#' takes 10 to 30 seconds. Everything else in the app is pure R.
+#'
+#' @param data A data frame in geo-time long form. Defaults to the simulated
+#'   `sales` data; the app can also load a CSV file.
+#' @param config A [meridian_config()], or the path to one saved with
+#'   [write_config()], to continue from. Its column mapping and scenarios are
+#'   loaded into the app. When `data` is `NULL`, the configuration's
+#'   `"package:"` or `"file:"` data source is used if it can be found.
+#' @param learn Start in learn mode?
 #' @param launch.browser Whether to open the app in a browser. Defaults to
 #'   `interactive()`.
 #'
-#' @return The Shiny app's return value, invisibly.
+#' @return A `meridian_config`, or `NULL` if the app closed before the setup
+#'   was valid.
+#' @seealso [meridian_config()], [config_code()], [prior_metrics()],
+#'   [plot_implied_adstock()]
 #' @export
-run_prior_workbench <- function(data = NULL, launch.browser = interactive()) {
-  if (!requireNamespace("shiny", quietly = TRUE)) {
-    cli::cli_abort(
-      "The prior workbench needs the {.pkg shiny} package. Install it with {.code install.packages('shiny')}."
-    )
+#'
+#' @examples
+#' \dontrun{
+#' cfg <- run_prior_workbench(learn = TRUE)
+#' write_config(cfg, "mmm-config.yml")
+#' writeLines(config_code(cfg), "mmm.R")
+#' }
+run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE,
+                                launch.browser = interactive()) {
+  rlang::check_installed(c("shiny", "bslib"), version = c("1.8.1", "0.9.0"),
+                         reason = "to run the prior workbench.")
+  if (is.character(config)) config <- read_config(config)
+  if (!is.null(config) && !inherits(config, "meridian_config")) {
+    cli::cli_abort("{.arg config} must be a {.cls meridian_config} or the path to a saved configuration.")
   }
-  initial_data <- data
-  if (is.null(initial_data)) {
-    initial_data <- get("sales", envir = asNamespace("meridianR"))
-  }
-  if (!is.data.frame(initial_data)) {
-    cli::cli_abort("{.arg data} must be a data frame.")
-  }
+  if (!is_flag(learn)) cli::cli_abort("{.arg learn} must be TRUE or FALSE.")
 
-  app_ui <- shiny::fluidPage(
-    shiny::tags$head(shiny::tags$style(shiny::HTML(
-      "body { background:#f4f6f7; color:#263039; } .container-fluid { max-width:1450px; }\n       .well { background:white; border:1px solid #dce2e5; border-radius:8px; box-shadow:none; }\n       .btn-primary { background:#28745f; border-color:#28745f; }\n       h1,h2,h3 { font-weight:500; letter-spacing:-.02em; }\n       .workbench-note { background:#e4f2ec; border-radius:6px; padding:10px 12px; margin:10px 0; }\n       pre { border:0; border-radius:6px; background:#f7f9f9; font-size:12px; }\n       .shiny-output-error { color:#9b3b35; }"
-    ))),
-    shiny::titlePanel("meridianR \u00b7 Prior workbench"),
-    shiny::sidebarLayout(
-      shiny::sidebarPanel(
-        width = 3,
-        shiny::h4("Data and model"),
-        shiny::fileInput("file", "Load panel data (CSV)", accept = ".csv"),
-        shiny::selectInput("kpi", "KPI", choices = names(initial_data), selected = .guess_column(names(initial_data), "kpi")),
-        shiny::selectInput("time", "Time", choices = names(initial_data), selected = .guess_column(names(initial_data), "time")),
-        shiny::selectInput("geo", "Geo", choices = names(initial_data), selected = .guess_column(names(initial_data), "geo")),
-        shiny::selectInput("population", "Population", choices = names(initial_data), selected = .guess_column(names(initial_data), "population")),
-        shiny::selectizeInput("media", "Media execution columns", choices = names(initial_data), selected = .guess_columns(names(initial_data), c("impression", "click", "reach")), multiple = TRUE),
-        shiny::selectizeInput("spend", "Matching spend columns", choices = names(initial_data), selected = .guess_columns(names(initial_data), "spend"), multiple = TRUE),
-        shiny::selectizeInput("controls", "Controls (optional)", choices = names(initial_data), selected = .guess_columns(names(initial_data), c("control", "price")), multiple = TRUE),
-        shiny::tags$hr(),
-        shiny::h4("Contribution prior"),
-        shiny::textInput("prior_alpha", "Beta alpha, one value per media channel", "3, 2"),
-        shiny::textInput("prior_beta", "Beta beta, one value per media channel", "20, 30"),
-        shiny::numericInput("max_lag", "Maximum lag", value = 8, min = 0, max = 52, step = 1),
-        shiny::numericInput("draws", "Prior draws", value = 500, min = 50, max = 5000, step = 50),
-        shiny::numericInput("seed", "Random seed", value = 2025, min = 1, max = 999999),
-        shiny::actionButton("run", "Run prior check", class = "btn-primary"),
-        shiny::div(class = "workbench-note",
-          "Prior sampling only; this does not run MCMC. The outcome interval excludes observation-level likelihood noise."
-        )
-      ),
-      shiny::mainPanel(
-        width = 9,
-        shiny::tabsetPanel(
-          shiny::tabPanel("Prior workbench",
-            shiny::uiOutput("status"),
-            shiny::fluidRow(
-              shiny::column(6, shiny::h4("Outcome-level prior check"), shiny::plotOutput("prior_plot", height = 330)),
-              shiny::column(6, shiny::h4("Expanded priors"), shiny::tableOutput("prior_table"))
-            ),
-            shiny::h4("Reproducible R code"),
-            shiny::verbatimTextOutput("code")
-          ),
-          shiny::tabPanel("Data preview", shiny::tableOutput("data_preview"))
-        )
-      )
-    )
+  data_expr <- substitute(data)
+  source <- NULL
+  if (is.null(data)) {
+    found <- .wb_config_data(config)
+    data <- found$data
+    source <- found$source
+  } else {
+    if (!is.data.frame(data)) cli::cli_abort("{.arg data} must be a data frame.")
+    expr <- deparse1(data_expr)
+    source <- if (is.symbol(data_expr) || is.call(data_expr)) paste0("object:", expr) else "object:data"
+  }
+  app <- .workbench_app(data, source = source, config = config, learn = learn)
+  shiny::runApp(app, launch.browser = launch.browser)
+}
+
+# The data a configuration points to, or the bundled sales data.
+.wb_config_data <- function(config) {
+  sales <- get("sales", envir = asNamespace("meridianR"))
+  src <- if (!is.null(config)) config$data$source
+  if (is.null(src) || identical(src, "package:sales")) {
+    return(list(data = sales, source = "package:sales"))
+  }
+  kind <- sub(":.*$", "", src)
+  value <- sub("^[^:]*:", "", src)
+  if (identical(kind, "file") && file.exists(value)) {
+    return(list(data = utils::read.csv(value, check.names = FALSE), source = src))
+  }
+  cli::cli_abort(c(
+    "Can't find the data for this configuration ({.val {src}}).",
+    "i" = "Pass it with {.arg data}."
+  ))
+}
+
+# Build the app. `on_done` receives the final configuration (or NULL); tests
+# replace it to capture the result instead of stopping the app. When the last
+# browser session ends without Done, the app waits `grace` seconds for a
+# reconnect (a page reload) before finishing; a reloaded page starts from the
+# configuration the previous session left.
+.workbench_app <- function(data, source = "package:sales", config = NULL, learn = FALSE,
+                           on_done = NULL, grace = 3) {
+  on_done <- on_done %||% function(cfg) shiny::stopApp(cfg)
+  life <- new.env(parent = emptyenv())
+  life$initial <- .wb_initial_state(data, source, config)
+  life$learn <- learn
+  life$sessions <- 0L
+  life$done <- FALSE
+  finish <- function(cfg) {
+    if (life$done) return(invisible())
+    life$done <- TRUE
+    on_done(cfg)
+  }
+  shiny::shinyApp(
+    ui = function(req) .wb_ui(life$initial, life$learn),
+    server = .wb_server(life, finish, grace)
   )
+}
 
-  app_server <- function(input, output, session) {
-    current_data <- shiny::reactiveVal(initial_data)
-    result <- shiny::reactiveVal(NULL)
-    error_message <- shiny::reactiveVal(NULL)
+# Starting values for every module: the data, its column mapping, the
+# scenarios and the settings, from `config` when given.
+.wb_initial_state <- function(data, source, config) {
+  mapping <- .wb_guess_mapping(data)
+  scenarios <- list(baseline = config_scenario())
+  selected <- "baseline"
+  check <- list(n_draws = 500L, seed = 2025L, confidence_level = 0.9)
+  fit <- list(n_chains = 4L, n_adapt = 1000L, n_burnin = 500L, n_keep = 1000L, seed = NULL)
+  if (!is.null(config)) {
+    from_cfg <- .wb_mapping_from_config(config)
+    used <- c(from_cfg$kpi, from_cfg$time, from_cfg$channels$spend, stats::na.omit(from_cfg$channels$media))
+    if (all(used %in% names(data))) mapping <- from_cfg
+    scenarios <- config$scenarios
+    selected <- config$selected
+    check <- utils::modifyList(check, compact(config$check))
+    fit <- config$fit
+  }
+  list(
+    data = data, source = source, mapping = mapping, scenarios = scenarios,
+    selected = selected, check = check, fit = fit
+  )
+}
 
-    shiny::observeEvent(input$media, {
-      n <- length(input$media)
-      alpha_n <- tryCatch(length(.parse_prior_values(input$prior_alpha)), error = function(e) 0L)
-      beta_n <- tryCatch(length(.parse_prior_values(input$prior_beta)), error = function(e) 0L)
-      if (n > 0L && alpha_n != n) {
-        shiny::updateTextInput(session, "prior_alpha", value = paste(rep(3, n), collapse = ", "))
-      }
-      if (n > 0L && beta_n != n) {
-        shiny::updateTextInput(session, "prior_beta", value = paste(rep(20, n), collapse = ", "))
-      }
-    }, ignoreInit = TRUE)
+.wb_mapping_from_config <- function(config) {
+  d <- config$data
+  list(
+    kpi = d$kpi, kpi_type = d$kpi_type, revenue_per_kpi = d$revenue_per_kpi,
+    time = d$time, geo = d$geo, population = d$population,
+    national = isTRUE(d$national), controls = d$controls %||% character(),
+    channels = config$channels
+  )
+}
 
-    shiny::observeEvent(input$file, {
-      req <- input$file
-      if (!is.null(req$datapath)) {
-        loaded <- tryCatch(utils::read.csv(req$datapath, check.names = FALSE), error = identity)
-        if (inherits(loaded, "error")) {
-          error_message(conditionMessage(loaded))
-          return()
-        }
-        current_data(loaded)
-        cols <- names(loaded)
-        shiny::updateSelectInput(session, "kpi", choices = cols, selected = .guess_column(cols, "kpi"))
-        shiny::updateSelectInput(session, "time", choices = cols, selected = .guess_column(cols, "time"))
-        shiny::updateSelectInput(session, "geo", choices = cols, selected = .guess_column(cols, "geo"))
-        shiny::updateSelectInput(session, "population", choices = cols, selected = .guess_column(cols, "population"))
-        shiny::updateSelectizeInput(session, "media", choices = cols, selected = .guess_columns(cols, c("impression", "click", "reach")))
-        shiny::updateSelectizeInput(session, "spend", choices = cols, selected = .guess_columns(cols, "spend"))
-        shiny::updateSelectizeInput(session, "controls", choices = cols, selected = .guess_columns(cols, c("control", "price")))
-        result(NULL)
-      }
+# ---- UI -------------------------------------------------------------------------
+
+.wb_theme <- function() {
+  # bslib 0.9.0 still looks for a _brand.yml in the working directory (and its
+  # parents) when brand = FALSE, so a project's brand file would restyle the
+  # app. Build the theme from a neutral directory instead.
+  old <- setwd(tempdir())
+  on.exit(setwd(old), add = TRUE)
+  bslib::bs_theme(
+    version = 5,
+    brand = FALSE,
+    bg = "#FBF6EC", fg = "#2C2C2A",
+    primary = "#15233F", secondary = "#3A4A6B", success = "#3B6D11",
+    info = "#3A4A6B", warning = "#E5B94E", danger = "#A32D2D",
+    base_font = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+    heading_font = "Georgia, 'Times New Roman', serif",
+    code_font = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+    "navbar-bg" = "#15233F",
+    "border-radius" = "0.5rem",
+    "card-border-color" = "#E8D8B8"
+  )
+}
+
+.wb_asset <- function(...) system.file("app", ..., package = "meridianR")
+
+.wb_ui <- function(initial, learn = FALSE) {
+  scenario <- initial$scenarios[[initial$selected]]
+  bslib::page_navbar(
+    title = "meridianR prior workbench",
+    id = "tab",
+    theme = .wb_theme(),
+    fillable = FALSE,
+    sidebar = bslib::sidebar(
+      width = 290,
+      .wb_scenarios_sidebar_ui("scenarios", initial),
+      shiny::hr(),
+      shiny::actionButton("done", "Done", class = "btn-primary w-100"),
+      shiny::p(class = "wb-hint", "Returns the configuration to R and closes the app.")
+    ),
+    header = shiny::tagList(
+      shiny::includeCSS(.wb_asset("www", "workbench.css")),
+      shiny::includeScript(.wb_asset("www", "workbench.js")),
+      shiny::useBusyIndicators()
+    ),
+    bslib::nav_panel("Data", .wb_data_ui("data", initial)),
+    bslib::nav_panel("Model", .wb_model_ui("model", scenario$spec)),
+    bslib::nav_panel("Priors", .wb_priors_ui("priors", scenario, initial$mapping$channels$channel)),
+    bslib::nav_panel("Curves", .wb_curves_ui("curves")),
+    bslib::nav_panel("Prior check", .wb_check_ui("check", initial$check)),
+    bslib::nav_panel("Scenarios", .wb_scenarios_page_ui("scenarios")),
+    bslib::nav_panel("Code", .wb_code_ui("code", initial$fit)),
+    bslib::nav_spacer(),
+    bslib::nav_item(bslib::input_switch("learn", "Learn mode", value = learn))
+  )
+}
+
+# A learn-mode explanation, shown only while learn mode is on.
+.wb_learn_panel <- function(topic) {
+  path <- .wb_asset("learn", paste0(topic, ".md"))
+  text <- if (nzchar(path)) paste(readLines(path, warn = FALSE, encoding = "UTF-8"), collapse = "\n") else ""
+  shiny::conditionalPanel(
+    "input.learn",
+    bslib::card(class = "wb-learn", bslib::card_body(shiny::markdown(text)))
+  )
+}
+
+# ---- Server -----------------------------------------------------------------------
+
+.wb_server <- function(life, finish, grace = 3) {
+  function(input, output, session) {
+    initial <- life$initial
+    life$sessions <- life$sessions + 1L
+    learn <- shiny::reactive(isTRUE(input$learn %||% life$learn))
+
+    data_mod <- .wb_data_server("data", initial)
+    channels <- shiny::reactive(data_mod$mapping()$channels$channel %||% character())
+    truth <- shiny::reactive(.wb_truth(data_mod$mapping(), data_mod$source()))
+
+    scenario <- initial$scenarios[[initial$selected]]
+    model_mod <- .wb_model_server("model", channels, initial = scenario$spec)
+    priors_mod <- .wb_priors_server(
+      "priors", channels,
+      prior_type = shiny::reactive(model_mod$spec()$media_prior_type %||% "roi"),
+      data = data_mod$data, mapping = data_mod$mapping,
+      learn = learn, truth = truth, initial = scenario$priors
+    )
+    .wb_curves_server(
+      "curves", channels, priors = priors_mod$all, model = model_mod,
+      data = data_mod$data, mapping = data_mod$mapping, learn = learn, truth = truth
+    )
+
+    check_mod <- .wb_check_server(
+      "check",
+      data = data_mod$data, mapping = data_mod$mapping, source = data_mod$source,
+      issues = data_mod$issues, draft = shiny::reactive(scen_mod$draft()),
+      learn = learn, truth = truth, initial = initial$check
+    )
+    scen_mod <- .wb_scenarios_server(
+      "scenarios", initial,
+      spec = model_mod$spec, priors = priors_mod$priors, channels = channels,
+      load_spec = model_mod$load, load_priors = priors_mod$load,
+      run_check = check_mod$run, learn = learn, truth = truth
+    )
+
+    config_args <- shiny::reactive({
+      shiny::validate(shiny::need(!length(data_mod$issues()), "Fix the data mapping on the Data tab first."))
+      .wb_config_args(
+        data_mod$mapping(), data_mod$source(), scen_mod$scenarios(),
+        scen_mod$selected(), check_mod$settings()
+      )
     })
+    code_mod <- .wb_code_server("code", config_args, dirty = scen_mod$dirty, initial = initial$fit)
 
-    output$data_preview <- shiny::renderTable(utils::head(current_data(), 12))
-    output$status <- shiny::renderUI({
-      if (!is.null(error_message())) shiny::tags$div(class = "alert alert-danger", error_message())
-      else if (!is.null(result())) shiny::tags$div(class = "workbench-note", "Prior check complete \u00b7 ", input$draws, " draws \u00b7 no posterior fit")
-      else shiny::tags$div(class = "workbench-note", "Map your columns, set prior parameters, then run the prior check.")
-    })
-
-    shiny::observeEvent(input$run, {
-      error_message(NULL)
-      model_result <- tryCatch({
-        dat <- current_data()
-        validate <- function(ok, msg) if (!ok) stop(msg, call. = FALSE)
-        validate(length(input$media) > 0, "Select at least one media execution column.")
-        validate(length(input$media) == length(input$spend), "Select the same number of media and spend columns, in matching order.")
-        alpha <- .parse_prior_values(input$prior_alpha)
-        beta <- .parse_prior_values(input$prior_beta)
-        validate(length(alpha) == length(input$media) && length(beta) == length(input$media),
-          "Enter one alpha and beta value for each media channel.")
-        validate(all(alpha > 0) && all(beta > 0), "Beta prior parameters must be greater than zero.")
-        input_data <- as_meridian_input(
-          dat, kpi = input$kpi, time = input$time, geo = input$geo,
-          population = input$population, media = input$media,
-          media_spend = input$spend,
-        media_channels = .channel_labels(input$media),
-          controls = if (length(input$controls)) input$controls else NULL
-        )
-        prior <- prior_distribution(contribution_m = prior_beta(alpha, beta))
-        spec <- model_spec(media_prior_type = "contribution", prior = prior, max_lag = as.integer(input$max_lag))
-        model <- meridian_model(input_data, spec)
-        sample_prior(model, n_draws = as.integer(input$draws), seed = as.integer(input$seed))
-        code <- .workbench_code(input$kpi, input$time, input$geo, input$population,
-          input$media, input$spend, input$controls, alpha, beta, input$max_lag,
-          input$draws, input$seed)
-        list(model = model, code = code)
-      }, error = identity)
-      if (inherits(model_result, "error")) {
-        error_message(conditionMessage(model_result))
-        result(NULL)
+    done <- function(save) {
+      if (save) scen_mod$save()
+      cfg <- tryCatch(code_mod$config(), error = function(e) e)
+      if (inherits(cfg, "error")) {
+        shiny::showNotification(paste("Can't finish yet:", cli::ansi_strip(conditionMessage(cfg))), type = "error")
+        return(invisible())
+      }
+      shiny::removeModal()
+      finish(cfg)
+    }
+    shiny::observeEvent(input$done, {
+      if (isTRUE(scen_mod$dirty())) {
+        shiny::showModal(shiny::modalDialog(
+          title = "Unsaved changes",
+          paste0("Save your changes to scenario '", scen_mod$selected(), "' before finishing?"),
+          footer = shiny::tagList(
+            shiny::modalButton("Cancel"),
+            shiny::actionButton("done_discard", "Finish without saving"),
+            shiny::actionButton("done_save", "Save and finish", class = "btn-primary")
+          )
+        ))
       } else {
-        result(model_result)
+        done(save = FALSE)
       }
     })
+    shiny::observeEvent(input$done_save, done(save = TRUE))
+    shiny::observeEvent(input$done_discard, done(save = FALSE))
 
-    output$prior_plot <- shiny::renderPlot({
-      shiny::req(result())
-      plot_prior_predictive(result()$model)
-    })
-    output$prior_table <- shiny::renderTable({
-      shiny::req(result())
-      tab <- prior_table(result()$model)
-      tab$parameters <- vapply(tab$parameters, function(x) {
-        paste(paste0(names(x), " = ", unlist(x, use.names = FALSE)), collapse = ", ")
-      }, character(1))
-      tab
-    }, rownames = FALSE)
-    output$code <- shiny::renderText({
-      shiny::req(result())
-      result()$code
+    session$onSessionEnded(function() {
+      life$sessions <- life$sessions - 1L
+      if (life$done) return()
+      cfg <- tryCatch(shiny::isolate(code_mod$config()), error = function(e) NULL)
+      if (!is.null(cfg)) {
+        life$initial <- .wb_initial_state(shiny::isolate(data_mod$data()), shiny::isolate(data_mod$source()), cfg)
+        life$learn <- shiny::isolate(learn())
+      }
+      end <- function() if (life$sessions <= 0L) finish(cfg)
+      if (grace > 0) later::later(end, grace) else end()
     })
   }
+}
 
-  shiny::runApp(shiny::shinyApp(app_ui, app_server), launch.browser = launch.browser)
+# Arguments for meridian_config() from the app state (fit settings are added
+# by the code module).
+.wb_config_args <- function(mapping, source, scenarios, selected, check) {
+  list(
+    kpi = mapping$kpi, channels = mapping$channels,
+    time = mapping$time,
+    geo = if (isTRUE(mapping$national)) "geo" else mapping$geo,
+    population = if (isTRUE(mapping$national)) "population" else mapping$population,
+    controls = if (length(mapping$controls)) mapping$controls else NULL,
+    revenue_per_kpi = mapping$revenue_per_kpi,
+    kpi_type = mapping$kpi_type,
+    national = isTRUE(mapping$national),
+    data_source = source,
+    scenarios = scenarios, selected = selected, check = check
+  )
+}
+
+# ---- Column guessing ------------------------------------------------------------
+
+.wb_numeric_columns <- function(data) {
+  names(data)[vapply(data, is.numeric, logical(1))]
 }
 
 .guess_column <- function(columns, role) {
   patterns <- switch(role,
     kpi = c("kpi", "conversion", "sales", "revenue"),
-    time = c("time", "week", "date"),
-    geo = c("geo", "region", "market"),
+    time = c("time", "week", "date", "period", "month"),
+    geo = c("geo", "region", "market", "dma", "state"),
     population = "population"
   )
   hit <- which(vapply(tolower(columns), function(x) any(vapply(patterns, grepl, logical(1), x = x)), logical(1)))
@@ -192,33 +339,75 @@ run_prior_workbench <- function(data = NULL, launch.browser = interactive()) {
 }
 
 .channel_labels <- function(columns) {
-  labels <- gsub("_(impressions?|clicks?|reach|views?|media)$", "", columns, ignore.case = TRUE)
+  labels <- gsub("_(impressions?|clicks?|reach|views?|media|grps?|spend|cost)$", "", columns, ignore.case = TRUE)
   labels <- tools::toTitleCase(gsub("_", " ", labels))
-  labels <- sub("^Tv\\b", "TV", labels)
-  labels
+  sub("^Tv\\b", "TV", labels)
 }
 
-.parse_prior_values <- function(x) {
-  values <- suppressWarnings(as.numeric(trimws(strsplit(x, ",", fixed = TRUE)[[1]])))
-  if (!length(values) || anyNA(values) || any(!is.finite(values))) stop("Prior values must be comma-separated numbers.", call. = FALSE)
-  values
+# Pair each spend column with the execution metric that shares its stem
+# (tv_spend with tv_impressions), so channels never depend on selection order.
+.guess_channels <- function(columns) {
+  spend <- columns[grepl("(spend|cost)$", columns, ignore.case = TRUE)]
+  media_pattern <- "(impressions?|clicks?|reach|views?|grps?|media)$"
+  rows <- lapply(spend, function(s) {
+    stem <- sub("_?(spend|cost)$", "", s, ignore.case = TRUE)
+    candidates <- columns[startsWith(tolower(columns), tolower(stem)) &
+                            grepl(media_pattern, columns, ignore.case = TRUE)]
+    data.frame(
+      channel = .channel_labels(s),
+      media = if (length(candidates)) candidates[[1]] else NA_character_,
+      spend = s,
+      stringsAsFactors = FALSE
+    )
+  })
+  if (!length(rows)) {
+    return(data.frame(channel = character(), media = character(), spend = character()))
+  }
+  do.call(rbind, rows)
 }
 
-.r_vector <- function(x) paste0("c(", paste(format(x, trim = TRUE, scientific = FALSE), collapse = ", "), ")")
-
-.workbench_code <- function(kpi, time, geo, population, media, spend, controls,
-                            alpha, beta, max_lag, draws, seed) {
-  quote_vec <- function(x) paste0("c(", paste(encodeString(x, quote = "\""), collapse = ", "), ")")
-  quote_one <- function(x) encodeString(x, quote = "\"")
-  paste0(
-    "input <- as_meridian_input(data, kpi = ", quote_one(kpi), ", time = ", quote_one(time),
-    ", geo = ", quote_one(geo), ", population = ", quote_one(population),
-    ", media = ", quote_vec(media), ", media_spend = ", quote_vec(spend),
-    ", media_channels = ", quote_vec(.channel_labels(media)),
-    if (length(controls)) paste0(", controls = ", quote_vec(controls)) else "",
-    ")\nprior <- prior_distribution(contribution_m = prior_beta(", .r_vector(alpha), ", ", .r_vector(beta), "))\n",
-    "spec <- model_spec(media_prior_type = \"contribution\", prior = prior, max_lag = ", max_lag, ")\n",
-    "mmm <- meridian_model(input, spec)\nsample_prior(mmm, n_draws = ", draws, ", seed = ", seed, ")\n",
-    "plot_prior_predictive(mmm)"
+.wb_guess_mapping <- function(data) {
+  cols <- names(data)
+  num <- .wb_numeric_columns(data)
+  channels <- .guess_channels(num)
+  used <- c(channels$spend, stats::na.omit(channels$media))
+  kpi <- .guess_column(setdiff(num, used), "kpi")
+  list(
+    kpi = kpi,
+    kpi_type = if (grepl("revenue|sales", kpi, ignore.case = TRUE)) "revenue" else "non_revenue",
+    revenue_per_kpi = NULL,
+    time = .guess_column(cols, "time"),
+    geo = .guess_column(cols, "geo"),
+    population = .guess_column(cols, "population"),
+    national = !any(grepl("geo|region|market|dma|state", cols, ignore.case = TRUE)),
+    controls = setdiff(.guess_columns(num, c("control", "price", "promo", "index")), c(used, kpi)),
+    channels = channels
   )
+}
+
+# ---- Learn mode: the simulation truth for `sales` ---------------------------------
+
+# Values used to simulate `sales` (data-raw/sales.R), keyed by spend column.
+# The simulation's Hill curve is defined on adstocked spend, so ec and slope
+# are only approximate on Meridian's media-unit scale.
+.sales_truth <- data.frame(
+  spend = c("tv_spend", "search_spend"),
+  alpha = c(0.55, 0.30),
+  ec = c(0.80, 0.60),
+  slope = c(1.30, 1.10),
+  pct_of_contribution = c(0.14, 0.07) / 1.21 * 100,
+  stringsAsFactors = FALSE
+)
+
+.wb_truth <- function(mapping, source) {
+  if (!identical(source, "package:sales") || is.null(mapping) ||
+      !identical(mapping$kpi, "conversions")) {
+    return(NULL)
+  }
+  ch <- mapping$channels
+  i <- match(.sales_truth$spend, ch$spend)
+  if (anyNA(i)) return(NULL)
+  out <- .sales_truth
+  out$channel <- ch$channel[i]
+  out[c("channel", "alpha", "ec", "slope", "pct_of_contribution")]
 }

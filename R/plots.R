@@ -68,9 +68,12 @@ plot_model_fit <- function(model, ...) {
 #' KPI. The interval represents uncertainty in the expected outcome across
 #' prior parameter draws and excludes observation-level likelihood noise.
 #'
-#' @param model A `meridian_model` with prior draws already sampled.
+#' @param model A `meridian_model` with prior draws already sampled, or the
+#'   tibble returned by [prior_predictive()] (which can be computed once and
+#'   plotted without Python).
 #' @param confidence_level Width of the central prior interval.
-#' @param aggregate_geos,aggregate_times Passed to [prior_predictive()].
+#' @param aggregate_geos,aggregate_times Passed to [prior_predictive()] when
+#'   `model` is a model; ignored for a tibble.
 #' @return A ggplot object.
 #' @seealso [prior_predictive()], [sample_prior()]
 #' @export
@@ -82,7 +85,14 @@ plot_prior_predictive <- function(model,
       is.na(confidence_level) || confidence_level <= 0 || confidence_level >= 1) {
     cli::cli_abort("{.arg confidence_level} must be between 0 and 1.")
   }
-  d <- prior_predictive(model, aggregate_geos, aggregate_times)
+  d <- if (is.data.frame(model)) {
+    if (!all(c("expected", "actual") %in% names(model))) {
+      cli::cli_abort("A data frame {.arg model} must come from {.fn prior_predictive}.")
+    }
+    model
+  } else {
+    prior_predictive(model, aggregate_geos, aggregate_times)
+  }
   keys <- intersect(c("geo", "time"), names(d))
   if (length(keys)) {
     groups <- split(seq_len(nrow(d)), interaction(d[keys], drop = TRUE, lex.order = TRUE))

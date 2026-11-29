@@ -1,91 +1,63 @@
-# The prior workbench and reproducible code
+# The prior workbench
 
 ## What `run_prior_workbench()` does
 
 ```r
-run_prior_workbench()              # starts with the simulated sales data
-run_prior_workbench(data = my_df)  # or any long-format data frame
+cfg <- run_prior_workbench()                         # simulated sales data
+cfg <- run_prior_workbench(data = my_df)             # any long-format data frame
+cfg <- run_prior_workbench(learn = TRUE)             # with explanations
+cfg <- run_prior_workbench(config = "mmm-config.yml") # continue a saved setup
 ```
 
-- A local Shiny app (install `shiny` first). It never runs MCMC.
-- The user maps columns (KPI, time, geo, population, media, spend, controls) or
-  uploads a CSV.
-- It sets a Beta contribution prior per channel (`prior_beta()` a and b values in
-  media-column order), `max_lag`, the number of prior draws and a seed.
-- "Run prior check" builds the model, calls `sample_prior()`, and shows the
-  outcome-level check (`plot_prior_predictive()`), the expanded priors
-  (`prior_table()` on the model) and generated R code.
-- The note in the app is the same caveat as in `prior-checks.md`: the outcome
-  interval excludes observation-level likelihood noise.
+- A local Shiny app (it needs `shiny` and `bslib`). It never runs MCMC.
+- **Data:** the user maps the columns and fills a channel table, one row per
+  channel (label, media column, spend column). They can also upload a CSV. The
+  tab reports mapping problems.
+- **Model:** `media_prior_type`, `max_lag`, adstock decay (global or per
+  channel), `hill_before_adstock`, `knots` and advanced options. Only options
+  that differ from Meridian's defaults are recorded.
+- **Priors:** one card per field (the active effect-size field, `alpha_m`,
+  `ec_m`, `slope_m`, and optionally `eta_m` and `sigma`). Each card is shared or
+  per channel, with live densities against Meridian's defaults. It notes what
+  Meridian will do, such as replacing the default ROI prior for a non-revenue
+  KPI, or raising an error for the default mROI prior.
+- **Curves:** `plot_implied_adstock()` and `plot_implied_hill()` for the current
+  priors, with the observed media levels.
+- **Prior check:** `sample_prior()`, `prior_metrics()` (share of KPI and ROI by
+  channel), `plot_prior_predictive()`, and `prior_table(compare = TRUE)`. The
+  first check starts Python. The noise caveat from `prior-checks.md` is always
+  shown.
+- **Scenarios:** save, switch and delete named scenarios, and compare their prior
+  share of KPI and ROI.
+- **Code:** the `config_code()` script, the configuration, downloads (`.R`,
+  `.yml`, `.json`), and the fit settings for the script.
+- **Done** (or closing the browser) returns a `meridian_config()` of the saved
+  scenarios.
+- **Learn mode** explains each tab. With `sales` it marks the simulation values.
+  Only the adstock rate is directly comparable, and only under geometric decay.
 
-## The generated code
+## Turning the result into a project script
 
-It looks like this and assumes a data frame called `data`:
+The returned configuration is the reviewed setup. Don't retype it:
 
 ```r
-input <- as_meridian_input(data, kpi = "conversions", time = "week", geo = "region",
-  population = "population", media = c("tv_impressions", "search_clicks"),
-  media_spend = c("tv_spend", "search_spend"), media_channels = c("TV", "Search"),
-  controls = c("price_index"))
-prior <- prior_distribution(contribution_m = prior_beta(c(3, 2), c(20, 30)))
-spec <- model_spec(media_prior_type = "contribution", prior = prior, max_lag = 8)
-mmm <- meridian_model(input, spec)
-sample_prior(mmm, n_draws = 500, seed = 2025)
-plot_prior_predictive(mmm)
+cfg
+write_config(cfg, "mmm-config.yml")    # plain text, for version control
+writeLines(config_code(cfg), "mmm.R")  # the same script as the Code tab
 ```
 
-## Turning a reviewed configuration into a project script
+Then follow `config-to-code.md`. Confirm the channel mapping and the selected
+scenario with the user, run the prior-check section, and explain it (see
+`prior-checks.md`) before fitting. Edit `data_source` (or pass `data_expr` to
+`config_code()`) when the data came from an uploaded file: the script can't
+know where that file lives.
 
-The user has reviewed a configuration in the app, or describes one in words. If
-the choices fit a `meridian_config()` (paid media, controls, priors, model
-options), build one and call `config_code()`; see `config-to-code.md`.
-Otherwise write a script by hand that:
-
-1. Starts with `reticulate::use_virtualenv("r-meridian", required = TRUE)` and
-   `library(meridianR)`.
-2. Defines `data` explicitly: `data <- sales`, or read the user's file with a path
-   they confirm.
-3. Keeps the reviewed choices exactly: column mapping, channel order, prior
-   values, `max_lag`, seed. Per-channel prior vectors follow `media_channels`.
-4. Inspects the effective priors with `prior_table(mmm)` and repeats the prior
-   check before fitting.
-5. Adds fitting and diagnostics from `fit-and-compare.md`, and records
-   `meridian_version()` for reproducibility.
-
-```r
-reticulate::use_virtualenv("r-meridian", required = TRUE)
-library(meridianR)
-
-data <- sales
-meridian_version()
-
-input <- as_meridian_input(
-  data,
-  kpi            = "conversions",
-  time           = "week",
-  geo            = "region",
-  population     = "population",
-  media          = c("tv_impressions", "search_clicks"),
-  media_spend    = c("tv_spend", "search_spend"),
-  media_channels = c("TV", "Search"),
-  controls       = "price_index"
-)
-prior <- prior_distribution(contribution_m = prior_beta(c(3, 2), c(20, 30)))
-spec <- model_spec(media_prior_type = "contribution", prior = prior, max_lag = 8, knots = 10)
-
-mmm <- meridian_model(input, spec)
-prior_table(mmm, fields = c("contribution_m", "alpha_m", "ec_m"))
-sample_prior(mmm, n_draws = 500, seed = 2025)
-plot_prior_predictive(mmm)
-
-fit(mmm, n_chains = 4, n_adapt = 1000, n_burnin = 500, n_keep = 1000, seed = 2025)
-rhat_summary(mmm)
-summary(mmm)
-save_model(mmm, "mmm.binpb")
-```
-
-- The app leaves `knots` at Meridian's default (one per time period for geo
-  models). Suggest setting it (for example `knots = 10`) and say why.
-- From beliefs stated in words ("TV drives 10 to 15%, Search about 5%"), build a
-  contribution prior and show its interval with `qbeta()` so the user can confirm
-  it (see `priors.md`).
+- The app leaves `knots` at Meridian's default unless the user changed it. For
+  geo models that is one knot per period, so suggest a value such as 10 and say
+  why.
+- When the user describes changes in words ("make TV's share 10 to 15%"), add a
+  scenario to the configuration with `config_scenario()`, so the app and the
+  script stay in step. Show the new prior's interval (`prior_density()` or
+  `qbeta()`) and record where the numbers came from in `notes`.
+- For reach and frequency, organic media or non-media treatments, which
+  configurations don't cover yet, write the `as_meridian_input()` call by hand.

@@ -1,6 +1,6 @@
 ---
 name: meridianr
-description: Build, configure and check Google Meridian marketing mix models (MMM) from R with the meridianR package. Use when writing or reviewing R code that calls meridianR or Meridian through reticulate, including mapping a geo-by-time data frame with as_meridian_input(), choosing priors with prior_distribution() and the prior_*() constructors, setting model_spec() options (adstock, Hill saturation, media_prior_type, knots), inspecting configured or effective priors with prior_table(), running prior-only checks with sample_prior(), prior_predictive() and plot_prior_predictive() before any MCMC, explaining what a prior predictive interval does and does not include, fitting models and comparing prior scenarios, or turning a configuration reviewed in run_prior_workbench() into a reproducible R script.
+description: Build, configure and check Google Meridian marketing mix models (MMM) from R with the meridianR package. Use when writing or reviewing R code that calls meridianR or Meridian through reticulate, including mapping a geo-by-time data frame with as_meridian_input(), choosing priors with prior_distribution() and the prior_*() constructors, setting model_spec() options (adstock, Hill saturation, media_prior_type, knots), inspecting configured or effective priors with prior_table(), running prior-only checks with sample_prior(), prior_predictive() and plot_prior_predictive() before any MCMC, explaining what a prior predictive interval does and does not include, fitting models and comparing prior scenarios, or turning a configuration reviewed in run_prior_workbench() (which returns a meridian_config) into a reproducible R script.
 license: MIT
 compatibility: Requires the meridianR R package with Python 3.11-3.13 and Google Meridian 1.7.1-2.2.1 (install_meridian() provisions both). Examples use the simulated sales data bundled with meridianR.
 metadata:
@@ -53,7 +53,7 @@ R; Meridian runs the model in Python.
 | Run prior-only checks and explain the outcome interval | [references/prior-checks.md](references/prior-checks.md) |
 | Fit, diagnose, and compare prior scenarios | [references/fit-and-compare.md](references/fit-and-compare.md) |
 | Record scenarios as a configuration and turn it into a script | [references/config-to-code.md](references/config-to-code.md) |
-| The workbench app | [references/workbench.md](references/workbench.md) |
+| Use the workbench app, or work from the configuration it returns | [references/workbench.md](references/workbench.md) |
 
 ## Minimal workflow
 

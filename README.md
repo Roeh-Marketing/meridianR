@@ -100,11 +100,20 @@ To review several prior scenarios and keep them reproducible, record them in a
 `meridian_config()`, save it with `write_config()`, and generate a script with
 `config_code()`.
 
-To explore a model interactively, launch the optional Shiny workbench with
-`run_prior_workbench()`. It starts with the simulated `sales` data (or accepts
-your own long-format data frame), lets you map the panel columns and set a
-contribution prior, then shows expanded priors, the outcome-level prior check,
-and reproducible R code. Install `shiny` first if needed.
+To explore priors interactively, launch the optional Shiny workbench (it needs
+`shiny` and `bslib`):
+
+```r
+cfg <- run_prior_workbench(learn = TRUE)
+```
+
+It maps your data (or the simulated `sales` data), edits the model options and
+paid-media priors, draws the curves they allow, runs the prior checks, and
+compares saved scenarios, all without MCMC. Learn mode explains each step and,
+with `sales`, marks the values used to simulate the data. **Done** returns a
+`meridian_config()`, so `config_code(cfg)` gives the script and
+`run_prior_workbench(config = cfg)` reopens it. See `vignette("choosing-priors")`
+for the same workflow in code.
 
 ## Using meridianR with coding assistants
 

@@ -80,7 +80,8 @@ comment) and fitting and comparison code.
 
 ## Working from a configuration file
 
-Given a YAML or JSON configuration from a user or the workbench:
+Given a YAML or JSON configuration from a user, or the `meridian_config` that
+`run_prior_workbench()` returns:
 
 1. Read it with `read_config()` and print it. Confirm the channel mapping and the
    selected scenario with the user.
@@ -89,6 +90,8 @@ Given a YAML or JSON configuration from a user or the workbench:
    from somewhere other than `data_source`.
 3. Run the prior-check section first and explain the results (see
    `prior-checks.md`), then the fitting section.
-4. When the user states beliefs in words ("TV drives 10 to 15%"), turn them into
+4. To keep reviewing interactively, reopen it with
+   `run_prior_workbench(config = "mmm-config.yml")`.
+5. When the user states beliefs in words ("TV drives 10 to 15%"), turn them into
    `prior_*()` values, show the interval (`qbeta()`, `prior_density()`), and add
    a scenario with `notes` saying where the numbers came from.

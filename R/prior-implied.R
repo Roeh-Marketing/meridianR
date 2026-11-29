@@ -139,6 +139,12 @@ facet_by_channel <- function(d) {
   if (length(unique(d$channel)) > 1L) facet_wrap(~channel) else NULL
 }
 
+# Channels in prior order rather than alphabetical.
+channel_factor <- function(d) {
+  d$channel <- factor(d$channel, levels = unique(d$channel))
+  d
+}
+
 # truth: a named numeric vector (names = channels) or a data frame with
 # `channel` and the named value columns.
 truth_frame <- function(truth, cols, arg = "truth", call = rlang::caller_env()) {
@@ -198,6 +204,7 @@ plot_prior_density <- function(priors, show_default = TRUE, truth = NULL, channe
   }
   d$source <- factor(d$source, levels = c("Prior", "Meridian default"))
   per_channel <- any(d$channel != "all")
+  d <- channel_factor(d)
   curves <- d[!d$point_mass, ]
   masses <- d[d$point_mass, ]
 
@@ -261,8 +268,8 @@ plot_prior_density <- function(priors, show_default = TRUE, truth = NULL, channe
 plot_implied_adstock <- function(alpha, max_lag = 8L, decay = "geometric", normalize = FALSE,
                                  level = 0.9, n_draws = 2000L, channels = NULL, seed = NULL,
                                  truth = NULL) {
-  d <- implied_adstock(alpha, max_lag = max_lag, decay = decay, normalize = normalize,
-                       level = level, n_draws = n_draws, channels = channels, seed = seed)
+  d <- channel_factor(implied_adstock(alpha, max_lag = max_lag, decay = decay, normalize = normalize,
+                                      level = level, n_draws = n_draws, channels = channels, seed = seed))
   p <- ggplot(d, aes(x = .data$lag)) +
     geom_ribbon(aes(ymin = .data$lower, ymax = .data$upper), fill = meridian_colors[1], alpha = 0.25) +
     geom_line(aes(y = .data$median), colour = meridian_colors[1], linewidth = 0.8) +
@@ -301,8 +308,8 @@ plot_implied_hill <- function(ec, slope = prior_deterministic(1),
                               media_units = seq(0, 4, length.out = 101),
                               level = 0.9, n_draws = 2000L, channels = NULL, seed = NULL,
                               truth = NULL, observed = NULL) {
-  d <- implied_hill(ec, slope = slope, media_units = media_units, level = level,
-                    n_draws = n_draws, channels = channels, seed = seed)
+  d <- channel_factor(implied_hill(ec, slope = slope, media_units = media_units, level = level,
+                                   n_draws = n_draws, channels = channels, seed = seed))
   p <- ggplot(d, aes(x = .data$media_units)) +
     geom_ribbon(aes(ymin = .data$lower, ymax = .data$upper), fill = meridian_colors[3], alpha = 0.2) +
     geom_line(aes(y = .data$median), colour = meridian_colors[3], linewidth = 0.8)

@@ -1,0 +1,188 @@
+---
+title: "Choosing priors"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Choosing priors}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 7,
+  fig.height = 4,
+  out.width = "100%"
+)
+```
+
+Meridian is Bayesian, so every parameter has a prior, and with typical marketing
+data the priors for media effects, carryover and saturation shape the results.
+This vignette works through choosing priors for the simulated `sales` data. The
+pure-R steps run without Python. The prior checks need Meridian and are shown
+but not run here.
+
+```{r setup}
+library(meridianR)
+```
+
+## What the priors are
+
+`prior_fields()` lists every field of Meridian's prior, what it controls, and
+Meridian's default. The `_m` suffix means paid media.
+
+```{r}
+fields <- prior_fields()
+fields[fields$channel_type == "paid_media", c("field", "role", "description")]
+```
+
+Only one effect-size prior is active for paid media, chosen with
+`model_spec(media_prior_type = )`. It can be an ROI prior (the default), a
+marginal ROI prior, a contribution prior (the share of the KPI each channel
+drives) or a raw coefficient. The others shape the response. `alpha_m` sets
+adstock carryover. `ec_m` and `slope_m` set Hill saturation.
+
+The `prior_*()` constructors return plain R objects that print as the code that
+rebuilds them:
+
+```{r}
+prior_beta(c(TV = 3, Search = 2), c(TV = 20, Search = 30))
+```
+
+## The KPI type changes the ROI prior
+
+`sales` measures conversions, not revenue. ROI is therefore in conversions per
+dollar, about 0.02, and Meridian's default ROI prior, written for revenue,
+doesn't apply. When every channel keeps the default ROI prior, Meridian replaces
+it with a prior derived from "all paid media drive 40% ± 20% of the KPI". You can
+compute that replacement without building a model:
+
+```{r}
+roi_prior_from_contribution(sales$conversions, sales[c("tv_spend", "search_spend")])
+```
+
+For a non-revenue KPI, a contribution prior is often easier to reason about.
+Suppose TV drives about 13% of conversions and Search about 6%. A Beta(a, b)
+prior has mean `a / (a + b)`:
+
+```{r}
+informed <- prior_beta(c(TV = 3, Search = 2), c(TV = 20, Search = 30))
+plot_prior_density(list(contribution_m = informed))
+```
+
+The dashed line is Meridian's default contribution prior, Beta(1, 99), which
+puts each channel near 1% of the KPI.
+
+## Carryover and saturation
+
+A prior on `alpha` is a prior over decay curves. `plot_implied_adstock()` draws
+`alpha` from the prior and summarizes the curves. The default Uniform(0, 1)
+allows anything from no carryover to very long carryover. Here it is next to a
+prior that favours short carryover, with the decay rates used to simulate
+`sales` drawn dashed:
+
+```{r}
+truth_alpha <- c(TV = 0.55, Search = 0.30)
+plot_implied_adstock(prior_uniform(0, 1), max_lag = 8, truth = truth_alpha, seed = 1)
+plot_implied_adstock(prior_beta(c(TV = 1, Search = 1), c(TV = 3, Search = 3)),
+                     max_lag = 8, truth = truth_alpha, seed = 1)
+```
+
+`adstock_weights()` gives the exact weights, for example to compare geometric
+and binomial decay at the same `alpha`:
+
+```{r}
+rbind(
+  geometric = adstock_weights(0.5, max_lag = 6, decay = "geometric"),
+  binomial  = adstock_weights(0.5, max_lag = 6, decay = "binomial")
+)
+```
+
+Hill saturation is measured in media units, where 1 is a channel's median
+media level. Meridian fixes the slope at 1 by default, so curves are concave. A
+slope prior allows S-shaped curves:
+
+```{r}
+ec <- prior_truncated_normal(0.8, 0.8, 0.1, 10)
+plot_implied_hill(ec, seed = 1)
+plot_implied_hill(ec, slope = prior_lognormal(0.7, 0.4), seed = 1)
+```
+
+## Prior checks before fitting
+
+The most useful habit is to sample only the prior and check what it implies for
+the numbers you care about. This takes seconds and needs no MCMC.
+
+```{r, eval = FALSE}
+reticulate::use_virtualenv("r-meridian", required = TRUE)
+
+input <- as_meridian_input(
+  sales, kpi = "conversions", time = "week", geo = "region",
+  population = "population",
+  media = c("tv_impressions", "search_clicks"),
+  media_spend = c("tv_spend", "search_spend"),
+  media_channels = c("TV", "Search"), controls = "price_index"
+)
+spec <- model_spec(
+  max_lag = 8, knots = 10, media_prior_type = "contribution",
+  prior = prior_distribution(contribution_m = informed)
+)
+mmm <- meridian_model(input, spec)
+
+prior_table(mmm, compare = TRUE)  # what Meridian will sample, and what it changed
+sample_prior(mmm, n_draws = 500, seed = 2025)
+prior_metrics(mmm)                # prior ROI and share of KPI by channel
+plot_prior_predictive(mmm)        # prior expected KPI vs. observed KPI
+```
+
+The prior predictive interval represents uncertainty in the expected outcome
+across prior parameter draws and excludes observation-level likelihood noise. Observed
+points can fall outside it even when the priors are sensible, so judge its
+scale, level and trend.
+
+## Comparing scenarios and keeping them
+
+Record candidate priors as scenarios in a `meridian_config()`, save them as
+plain text, and generate a script that runs the checks and the fits:
+
+```{r}
+cfg <- meridian_config(
+  kpi = "conversions", time = "week", geo = "region", population = "population",
+  channels = data.frame(
+    channel = c("TV", "Search"),
+    media = c("tv_impressions", "search_clicks"),
+    spend = c("tv_spend", "search_spend")
+  ),
+  controls = "price_index",
+  data_source = "package:sales",
+  scenarios = list(
+    default_priors = config_scenario(spec = list(knots = 10)),
+    informed_contribution = config_scenario(
+      spec = list(knots = 10, media_prior_type = "contribution"),
+      priors = list(contribution_m = informed),
+      notes = "TV drives about 13% of conversions, Search about 6%"
+    )
+  ),
+  check = list(seed = 2025)
+)
+cfg
+```
+
+```{r, eval = FALSE}
+write_config(cfg, "mmm-config.yml")
+writeLines(config_code(cfg), "mmm.R")
+```
+
+## The prior workbench
+
+`run_prior_workbench()` puts all of this in a local Shiny app. You map the data,
+edit the priors, see the curves they allow, run the prior checks, and compare
+saved scenarios. Learn mode explains each step and, with `sales`, marks the
+values used to simulate the data. **Done** returns a `meridian_config()`, and
+`run_prior_workbench(config = "mmm-config.yml")` picks up where you left off.
+
+```{r, eval = FALSE}
+cfg <- run_prior_workbench(learn = TRUE)
+config_code(cfg)
+```
