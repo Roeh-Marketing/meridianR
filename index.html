@@ -126,6 +126,17 @@
 <span><span class="fu"><a href="reference/rhat_summary.html">rhat_summary</a></span><span class="op">(</span><span class="va">mmm</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/plot_roi.html">plot_roi</a></span><span class="op">(</span><span class="va">mmm</span><span class="op">)</span></span></code></pre></div>
 <p>See <code><a href="articles/getting-started.html">vignette("getting-started")</a></code> and <code><a href="articles/analysis.html">vignette("analysis")</a></code> for the full walkthrough, and <code>scripts/learn_meridianR.R</code> in the source repository for a guided tour of every prior (including adstock) with prior-vs-posterior experiments.</p>
+<p>Inspect configured or model-expanded priors with <code><a href="reference/prior_table.html">prior_table()</a></code>, extract tidy prior/posterior draws with <code><a href="reference/model_draws.html">model_draws()</a></code>, and compare distributions with <code><a href="reference/plot_prior_posterior.html">plot_prior_posterior()</a></code>. For an outcome-level check before fitting, use <code><a href="reference/prior_predictive.html">prior_predictive()</a></code> and <code><a href="reference/plot_prior_predictive.html">plot_prior_predictive()</a></code> to see the KPI implied by the prior draws beside the observed KPI. This interval reflects uncertainty in the expected outcome, without observation-level likelihood noise.</p>
+<p>To explore a model interactively, launch the optional Shiny workbench with <code><a href="reference/run_prior_workbench.html">run_prior_workbench()</a></code>. It starts with the simulated <code>sales</code> data (or accepts your own long-format data frame), lets you map the panel columns and set a contribution prior, then shows expanded priors, the outcome-level prior check, and reproducible R code. Install <code>shiny</code> first if needed.</p>
+</div>
+<div class="section level2">
+<h2 id="using-meridianr-with-coding-assistants">Using meridianR with coding assistants<a class="anchor" aria-label="anchor" href="#using-meridianr-with-coding-assistants"></a>
+</h2>
+<p>meridianR ships an <a href="https://agentskills.io" class="external-link">Agent Skill</a> named <code>meridianr</code>. It teaches coding assistants to build models with meridianR’s exported functions, to inspect configured and effective priors, to run prior-only outcome checks and explain that their interval excludes observation-level noise, and to turn a reviewed configuration into a reproducible R script.</p>
+<p><a href="https://posit-dev.github.io/btw/" class="external-link">btw</a> finds the skill automatically in any session where meridianR is attached. To install it into a project for Claude Code or another assistant:</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">btw</span><span class="fu">::</span><span class="fu">btw_skill_install_package</span><span class="op">(</span><span class="st">"meridianR"</span>, scope <span class="op">=</span> <span class="st">".claude/skills"</span><span class="op">)</span></span></code></pre></div>
+<p>The skill’s files are in <code>system.file("skills", "meridianr", package = "meridianR")</code>. It matches the installed version of meridianR, and the package tests check that every function it names is still exported.</p>
 </div>
 <div class="section level2">
 <h2 id="choosing-the-python-environment">Choosing the Python environment<a class="anchor" aria-label="anchor" href="#choosing-the-python-environment"></a>
@@ -141,7 +152,7 @@ of Python (...) has already been initialized.</code></pre>
 <li><p>In <strong>RStudio</strong>: Tools -&gt; Global Options -&gt; Python -&gt; Select -&gt; Virtual Environments -&gt; <code>r-meridian</code> (or set it per project), then restart the session.</p></li>
 <li>
 <p>In a <strong>fresh session</strong>, as the first line:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">reticulate</span><span class="fu">::</span><span class="fu"><a href="https://rstudio.github.io/reticulate/reference/use_python.html" class="external-link">use_virtualenv</a></span><span class="op">(</span><span class="st">"r-meridian"</span>, required <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/Roeh-Marketing/meridianR" class="external-link">meridianR</a></span><span class="op">)</span></span></code></pre></div>
 </li>

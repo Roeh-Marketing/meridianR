@@ -70,6 +70,23 @@ Assemble Meridian input data from R data frames.
   [`load_model()`](https://roeh-marketing.github.io/meridianR/reference/save_model.md)
   : Save and load a Meridian model
 
+## Prior exploration
+
+Inspect priors and check what they imply before fitting.
+
+- [`prior_table()`](https://roeh-marketing.github.io/meridianR/reference/prior_table.md)
+  : Inspect a Meridian prior or model's effective priors
+- [`model_draws()`](https://roeh-marketing.github.io/meridianR/reference/model_draws.md)
+  : Extract tidy draws from a Meridian model
+- [`prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/prior_predictive.md)
+  : Calculate the outcome-level prior distribution
+- [`plot_prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_predictive.md)
+  : Plot the outcome-level prior predictive check
+- [`plot_prior_posterior()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_posterior.md)
+  : Plot prior and posterior draws for model parameters
+- [`run_prior_workbench()`](https://roeh-marketing.github.io/meridianR/reference/run_prior_workbench.md)
+  : Launch the prior exploration workbench
+
 ## Analysis
 
 Tidy per-channel metrics and curves from a fitted model.

@@ -11,6 +11,38 @@ Initial development release (data and modeling core).
 - Added compatibility adapters for Meridian’s renamed R-hat fields and
   backend-specific prior numeric precision.
 
+- Added
+  [`prior_table()`](https://roeh-marketing.github.io/meridianR/reference/prior_table.md)
+  for inspecting configured and effective priors,
+  [`model_draws()`](https://roeh-marketing.github.io/meridianR/reference/model_draws.md)
+  for tidy prior/posterior draws, and
+  [`plot_prior_posterior()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_posterior.md)
+  for visual comparison.
+
+- Added
+  [`prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/prior_predictive.md)
+  and
+  [`plot_prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_predictive.md)
+  to inspect expected KPI outcomes implied by prior draws before model
+  fitting.
+
+- Added
+  [`run_prior_workbench()`](https://roeh-marketing.github.io/meridianR/reference/run_prior_workbench.md),
+  an optional local Shiny app for data mapping, contribution-prior
+  exploration, prior outcome checks, and R code export.
+
+- meridianR now bundles an Agent Skill, `meridianr`, in `inst/skills/`.
+  It covers setup, data input, priors, effective-prior inspection,
+  prior-only checks, fitting and scenario comparison, and the workbench.
+  btw discovers it when meridianR is attached;
+  `btw::btw_skill_install_package("meridianR")` installs it into a
+  project. Tests check its frontmatter, that its R examples parse, and
+  that every function it names is exported.
+
+- The pkgdown reference index gains a “Prior exploration” section, and
+  `R CMD build` now ignores all local `.meridian-*-env` test
+  environments.
+
 - Meridian’s version is checked when it is first imported: meridianR
   warns (class `meridianR_version_warning`) if the active release is
   outside the tested window.

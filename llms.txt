@@ -80,6 +80,51 @@ for the full walkthrough, and `scripts/learn_meridianR.R` in the source
 repository for a guided tour of every prior (including adstock) with
 prior-vs-posterior experiments.
 
+Inspect configured or model-expanded priors with
+[`prior_table()`](https://roeh-marketing.github.io/meridianR/reference/prior_table.md),
+extract tidy prior/posterior draws with
+[`model_draws()`](https://roeh-marketing.github.io/meridianR/reference/model_draws.md),
+and compare distributions with
+[`plot_prior_posterior()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_posterior.md).
+For an outcome-level check before fitting, use
+[`prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/prior_predictive.md)
+and
+[`plot_prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_predictive.md)
+to see the KPI implied by the prior draws beside the observed KPI. This
+interval reflects uncertainty in the expected outcome, without
+observation-level likelihood noise.
+
+To explore a model interactively, launch the optional Shiny workbench
+with
+[`run_prior_workbench()`](https://roeh-marketing.github.io/meridianR/reference/run_prior_workbench.md).
+It starts with the simulated `sales` data (or accepts your own
+long-format data frame), lets you map the panel columns and set a
+contribution prior, then shows expanded priors, the outcome-level prior
+check, and reproducible R code. Install `shiny` first if needed.
+
+## Using meridianR with coding assistants
+
+meridianR ships an [Agent Skill](https://agentskills.io) named
+`meridianr`. It teaches coding assistants to build models with
+meridianR’s exported functions, to inspect configured and effective
+priors, to run prior-only outcome checks and explain that their interval
+excludes observation-level noise, and to turn a reviewed configuration
+into a reproducible R script.
+
+[btw](https://posit-dev.github.io/btw/) finds the skill automatically in
+any session where meridianR is attached. To install it into a project
+for Claude Code or another assistant:
+
+``` r
+
+btw::btw_skill_install_package("meridianR", scope = ".claude/skills")
+```
+
+The skill’s files are in
+`system.file("skills", "meridianr", package = "meridianR")`. It matches
+the installed version of meridianR, and the package tests check that
+every function it names is still exported.
+
 ## Choosing the Python environment
 
 Meridian needs Python 3.11–3.13, and
@@ -218,6 +263,23 @@ Assemble Meridian input data from R data frames.
 - [`save_model()`](https://roeh-marketing.github.io/meridianR/reference/save_model.md)
   [`load_model()`](https://roeh-marketing.github.io/meridianR/reference/save_model.md)
   : Save and load a Meridian model
+
+## Prior exploration
+
+Inspect priors and check what they imply before fitting.
+
+- [`prior_table()`](https://roeh-marketing.github.io/meridianR/reference/prior_table.md)
+  : Inspect a Meridian prior or model's effective priors
+- [`model_draws()`](https://roeh-marketing.github.io/meridianR/reference/model_draws.md)
+  : Extract tidy draws from a Meridian model
+- [`prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/prior_predictive.md)
+  : Calculate the outcome-level prior distribution
+- [`plot_prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_predictive.md)
+  : Plot the outcome-level prior predictive check
+- [`plot_prior_posterior()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_posterior.md)
+  : Plot prior and posterior draws for model parameters
+- [`run_prior_workbench()`](https://roeh-marketing.github.io/meridianR/reference/run_prior_workbench.md)
+  : Launch the prior exploration workbench
 
 ## Analysis
 
