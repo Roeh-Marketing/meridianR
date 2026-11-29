@@ -4,6 +4,10 @@
 
 - **Ben Denis Shaffer**. Author, maintainer.
 
+- **The Meridian Authors**. Copyright holder.  
+  AnalyzerFullFunnel in inst/python, from the Meridian full-funnel
+  notebook
+
 ## Citation
 
 Source:

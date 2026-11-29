@@ -47,6 +47,19 @@ Initial development release (data and modeling core).
   and
   [`prior_metrics()`](https://roeh-marketing.github.io/meridianR/reference/prior_metrics.md).
 
+- New full-funnel analysis for two-stage models:
+  [`full_funnel_analyzer()`](https://roeh-marketing.github.io/meridianR/reference/full_funnel_analyzer.md),
+  [`full_funnel_roi()`](https://roeh-marketing.github.io/meridianR/reference/full_funnel_analyzer.md)
+  and
+  [`full_funnel_incremental()`](https://roeh-marketing.github.io/meridianR/reference/full_funnel_analyzer.md)
+  wrap the `AnalyzerFullFunnel` class from Meridian’s full-funnel
+  notebook, which meridianR bundles unchanged (Apache-2.0, in
+  `inst/python/`). They need Meridian 2.2 or later.
+
+- New `scripts/learn_full_funnel.R`: a guided tour of Meridian’s
+  two-stage full-funnel model (brand media -\> branded search -\>
+  conversions) on simulated data with known direct and indirect effects.
+
 - [`plot_prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_predictive.md)
   also accepts the output of
   [`prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/prior_predictive.md),

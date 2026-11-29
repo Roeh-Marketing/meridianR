@@ -145,6 +145,10 @@ Tidy per-channel metrics and curves from a fitted model.
   : Convergence diagnostics (R-hat) summary
 - [`predictive_accuracy()`](https://roeh-marketing.github.io/meridianR/reference/predictive_accuracy.md)
   : Predictive accuracy metrics
+- [`full_funnel_analyzer()`](https://roeh-marketing.github.io/meridianR/reference/full_funnel_analyzer.md)
+  [`full_funnel_roi()`](https://roeh-marketing.github.io/meridianR/reference/full_funnel_analyzer.md)
+  [`full_funnel_incremental()`](https://roeh-marketing.github.io/meridianR/reference/full_funnel_analyzer.md)
+  : Full-funnel analysis of a two-stage Meridian model
 
 ## Plots & reports
 

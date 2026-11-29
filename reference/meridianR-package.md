@@ -19,3 +19,8 @@ Useful links:
 ## Author
 
 **Maintainer**: Ben Denis Shaffer <shafferbendenis@gmail.com>
+
+Other contributors:
+
+- The Meridian Authors (AnalyzerFullFunnel in inst/python, from the
+  Meridian full-funnel notebook) \[copyright holder\]
