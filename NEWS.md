@@ -11,8 +11,18 @@ Initial development release (data and modeling core).
   `plot_prior_posterior()` for visual comparison.
 * Added `prior_predictive()` and `plot_prior_predictive()` to inspect expected
   KPI outcomes implied by prior draws before model fitting.
-* Added `run_prior_workbench()`, an optional local Shiny app for data mapping,
-  contribution-prior exploration, prior outcome checks, and R code export.
+* Added `run_prior_workbench()`, an optional local Shiny app (bslib) for
+  exploring priors before fitting. It has tabs for data mapping with a channel
+  table, model options, per-field prior editors with live densities and notes
+  on Meridian's replacements, prior-implied adstock and Hill curves, prior
+  checks (`prior_metrics()`, `plot_prior_predictive()`,
+  `prior_table(compare = TRUE)`), saved and compared scenarios, and generated
+  code. It returns a `meridian_config()` and can reopen one with `config =`.
+  Learn mode explains each tab and marks the simulation truth for `sales`.
+* New vignette, `vignette("choosing-priors")`, and `scripts/learn_meridianR.R`
+  now uses the exported prior helpers and `prior_metrics()`.
+* `plot_prior_predictive()` also accepts the output of `prior_predictive()`,
+  so the check can be computed once and plotted without Python.
 * **Breaking:** the `prior_*()` constructors now return a pure-R
   `meridian_dist` object instead of a Python distribution. Priors print, plot,
   and save without Python; `prior_distribution()` converts them, and the new
