@@ -1,0 +1,10 @@
+meridianR is released under the MIT licence (see LICENSE), except for:
+
+inst/python/meridian_full_funnel.py
+  The AnalyzerFullFunnel class and compute_roi_decomposition() function,
+  copied unchanged from Google's Meridian full-funnel notebook
+  (https://github.com/google/meridian/blob/main/demo/Meridian_Full_Funnel.ipynb).
+  Copyright The Meridian Authors. Licensed under the Apache License,
+  Version 2.0; the full text is in inst/python/LICENSE-APACHE-2.0 and at
+  https://www.apache.org/licenses/LICENSE-2.0
+  meridianR added a file header and the module imports.

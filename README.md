@@ -71,7 +71,11 @@ plot_roi(mmm)
 See `vignette("getting-started")` and `vignette("analysis")` for the full
 walkthrough, and `scripts/learn_meridianR.R` in the source repository for a
 guided tour of every prior (including adstock) with prior-vs-posterior
-experiments.
+experiments. `scripts/learn_full_funnel.R` demonstrates Meridian's
+[full-funnel approach](https://developers.google.com/meridian/docs/advanced-modeling/full-funnel)
+on simulated data: a brand-search model and a conversions model, combined with
+`full_funnel_analyzer()` (a wrapper around Meridian's own `AnalyzerFullFunnel`)
+into direct and indirect (through brand search) effects for each channel.
 
 ## Exploring priors before fitting
 

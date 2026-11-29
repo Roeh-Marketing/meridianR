@@ -22,5 +22,10 @@ Useful links:
 \author{
 \strong{Maintainer}: Ben Denis Shaffer \email{shafferbendenis@gmail.com}
 
+Other contributors:
+\itemize{
+  \item The Meridian Authors (AnalyzerFullFunnel in inst/python, from the Meridian full-funnel notebook) [copyright holder]
+}
+
 }
 \keyword{internal}

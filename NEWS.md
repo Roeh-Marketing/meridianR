@@ -21,6 +21,14 @@ Initial development release (data and modeling core).
   Learn mode explains each tab and marks the simulation truth for `sales`.
 * New vignette, `vignette("choosing-priors")`, and `scripts/learn_meridianR.R`
   now uses the exported prior helpers and `prior_metrics()`.
+* New full-funnel analysis for two-stage models: `full_funnel_analyzer()`,
+  `full_funnel_roi()` and `full_funnel_incremental()` wrap the
+  `AnalyzerFullFunnel` class from Meridian's full-funnel notebook, which
+  meridianR bundles unchanged (Apache-2.0, in `inst/python/`). They need
+  Meridian 2.2 or later.
+* New `scripts/learn_full_funnel.R`: a guided tour of Meridian's two-stage
+  full-funnel model (brand media -> branded search -> conversions) on
+  simulated data with known direct and indirect effects.
 * `plot_prior_predictive()` also accepts the output of `prior_predictive()`,
   so the check can be computed once and plotted without Python.
 * **Breaking:** the `prior_*()` constructors now return a pure-R

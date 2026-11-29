@@ -71,6 +71,7 @@ reference:
   - adstock_decay
   - rhat_summary
   - predictive_accuracy
+  - full_funnel_analyzer
 - title: Plots & reports
   desc: ggplot2-native charts and Meridian's HTML summary.
   contents:
