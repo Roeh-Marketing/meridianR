@@ -140,12 +140,13 @@ test_that("the UI builds with and without learn mode", {
   html <- as.character(meridianR:::.wb_ui(init, learn = TRUE))
   expect_match(html, "Learn mode", fixed = TRUE)
   expect_match(html, "excludes observation-level likelihood noise", fixed = TRUE)
-  for (tab in c("Data", "Model", "Priors", "Curves", "Prior check", "Scenarios", "Code")) {
-    expect_match(html, paste0(">", tab, "<"), fixed = TRUE)
+  for (tab in c("Data", "Priors", "Prior check", "Compare", "Code", unname(meridianR:::.wb_steps))) {
+    expect_match(html, paste0(">", gsub("&", "&amp;", tab, fixed = TRUE), "<"), fixed = TRUE)
   }
   expect_true(file.exists(system.file("app", "www", "workbench.css", package = "meridianR")))
   learn <- list.files(system.file("app", "learn", package = "meridianR"))
-  expect_setequal(learn, paste0(c("data", "model", "priors", "curves", "check", "scenarios", "code"), ".md"))
+  expect_setequal(learn, paste0(c("data", names(meridianR:::.wb_steps), "check", "compare", "code"), ".md"))
+  expect_match(html, "wb-accent", fixed = TRUE)
 })
 
 # ---- Modules -------------------------------------------------------------------------
@@ -226,8 +227,7 @@ test_that("the app saves scenarios and returns the configuration on Done", {
                       `priors-contribution_m-p_concentration1_1` = 3, `priors-contribution_m-p_concentration1_2` = 2,
                       `priors-contribution_m-p_concentration0_1` = 20, `priors-contribution_m-p_concentration0_2` = 30)
     expect_true(scen_mod$dirty())
-    session$setInputs(`scenarios-save_as` = 1, `scenarios-new_name` = "informed")
-    session$setInputs(`scenarios-confirm_save_as` = 1)
+    session$setInputs(`scenarios-save_name` = "informed", `scenarios-save_new` = 1)
     expect_equal(names(scen_mod$scenarios()), c("baseline", "informed"))
     expect_equal(scen_mod$selected(), "informed")
     expect_false(scen_mod$dirty())
@@ -238,7 +238,8 @@ test_that("the app saves scenarios and returns the configuration on Done", {
     expect_equal(cfg$data$controls, "price_index")
     expect_equal(output$`code-code`, paste(config_code(cfg), collapse = "\n"))
 
-    for (out in c("priors-density", "curves-adstock", "curves-hill", "data-kpi_plot")) {
+    for (out in c(paste0("priors-density_", names(meridianR:::.wb_step_fields)),
+                  "curves-adstock", "curves-hill", "data-kpi_plot", "scenarios-draft_summary")) {
       expect_no_error(output[[out]])
     }
 
@@ -256,10 +257,91 @@ test_that("closing the browser returns the last valid configuration", {
   app <- meridianR:::.workbench_app(sales, on_done = function(cfg) got <<- cfg, grace = 0)
   shiny::testServer(app, {
     session$setInputs(`model-max_lag` = 4)
-    session$setInputs(`scenarios-save` = 1)
+    session$setInputs(`scenarios-save_update` = 1)
   })
   expect_s3_class(got, "meridian_config")
   expect_equal(got$scenarios$baseline$spec$max_lag, 4L)
+})
+
+test_that("saving from the last step adds, rejects duplicates and updates", {
+  skip_if_no_shiny()
+  app <- meridianR:::.workbench_app(sales, on_done = function(cfg) NULL, grace = 0)
+  shiny::testServer(app, {
+    session$setInputs(`scenarios-save_name` = "baseline", `scenarios-save_new` = 1)
+    expect_equal(names(scen_mod$scenarios()), "baseline") # duplicate name rejected
+    session$setInputs(`model-max_lag` = 4)
+    session$setInputs(`scenarios-save_name` = "short", `scenarios-save_new` = 1)
+    expect_equal(names(scen_mod$scenarios()), c("baseline", "short"))
+    expect_equal(scen_mod$selected(), "short")
+    expect_equal(scen_mod$scenarios()$short$spec$max_lag, 4L)
+    session$setInputs(`model-max_lag` = 6, `scenarios-save_update` = 1)
+    expect_equal(scen_mod$scenarios()$short$spec$max_lag, 6L)
+    expect_equal(scen_mod$scenarios()$baseline$spec, list())
+  })
+  expect_equal(meridianR:::.wb_free_scenario_name(c("baseline", "scenario_2")), "scenario_3")
+})
+
+test_that("Next and Back move between the guided steps", {
+  skip_if_no_shiny()
+  # nav_select() talks to the browser; here the observers must run without
+  # error. The browser walkthrough checks that the steps really change.
+  expect_no_error(shiny::testServer(function(input, output, session) meridianR:::.wb_guided_server(input, session), {
+    session$setInputs(step_next_carryover = 1)
+    session$setInputs(step_back_effect = 1)
+    session$setInputs(step_next_baseline = 1)
+  }))
+})
+
+test_that("comparison colours stay with each scenario", {
+  saved <- c("a", "b", "c", "d", "e", "f")
+  cols <- meridianR:::.wb_scenario_colors(saved)
+  expect_equal(unname(meridianR:::.wb_selection_colors(saved, c("c", "a"))), unname(cols[c("c", "a")]))
+  expect_equal(unname(meridianR:::.wb_selection_colors(saved, "c")), unname(cols["c"]))
+  pick <- meridianR:::.wb_selection_colors(saved, c("a", "f")) # f would repeat a's colour
+  expect_false(anyDuplicated(pick) > 0)
+  expect_length(meridianR:::.wb_compare_palette, 5L)
+})
+
+test_that("effective priors use the scenario, Meridian's ROI replacement or the default", {
+  m <- sales_initial()$mapping
+  roi <- meridianR:::.wb_effective_priors(config_scenario(), m, sales)
+  expect_equal(names(roi), c("roi_m", "alpha_m", "ec_m", "slope_m"))
+  expect_equal(roi$roi_m, roi_prior_from_contribution(sales$conversions, sales[c("tv_spend", "search_spend")]))
+  contrib <- meridianR:::.wb_effective_priors(config_scenario(
+    spec = list(media_prior_type = "contribution"),
+    priors = list(contribution_m = prior_beta(c(3, 2), c(20, 30)), sigma = prior_halfnormal(2))
+  ), m, sales)
+  expect_equal(names(contrib), c("contribution_m", "alpha_m", "ec_m", "slope_m", "sigma"))
+  expect_equal(contrib$contribution_m, prior_beta(c(TV = 3, Search = 2), c(TV = 20, Search = 30)))
+})
+
+test_that("comparison data splits by channel only when a scenario needs it", {
+  m <- sales_initial()$mapping
+  sc <- list(
+    base = config_scenario(),
+    short = config_scenario(spec = list(max_lag = 4), priors = list(alpha_m = prior_beta(c(1, 2), c(3, 3))))
+  )
+  d <- meridianR:::.wb_compare_density_data(sc, m, sales)
+  expect_setequal(levels(d$scenario), c("base", "short"))
+  alpha <- d[d$parameter == "alpha_m", ]
+  expect_setequal(unique(alpha$channel), c("TV", "Search")) # short is per channel
+  expect_true(all(d$channel[d$parameter == "ec_m"] == "all"))
+
+  a <- meridianR:::.wb_compare_curves_data(sc, m, sales, "adstock")
+  expect_equal(max(a$lag[a$scenario == "base"]), 8L)
+  expect_equal(max(a$lag[a$scenario == "short"]), 4L)
+  h <- meridianR:::.wb_compare_curves_data(sc, m, sales, "hill")
+  expect_setequal(levels(h$channel), c("TV", "Search"))
+
+  cols <- meridianR:::.wb_selection_colors(names(sc), names(sc))
+  tr <- meridianR:::.wb_truth(m, "package:sales")
+  expect_s3_class(meridianR:::.wb_compare_plot_density(d, cols, truth = tr), "ggplot")
+  expect_s3_class(meridianR:::.wb_compare_plot_curves(a, cols, "adstock", truth = tr), "ggplot")
+  expect_s3_class(meridianR:::.wb_compare_plot_curves(h, cols, "hill", truth = tr,
+                                                      observed = meridianR:::.wb_media_units(sales, m)), "ggplot")
+  tab <- meridianR:::.wb_compare_table(sc, m, sales)
+  expect_equal(tab$Source[tab$Scenario == "short" & tab$Field == "alpha_m"], "set in scenario")
+  expect_equal(tab$Source[tab$Scenario == "base" & tab$Field == "alpha_m"], "Meridian")
 })
 
 # ---- The prior check (needs Python) -------------------------------------------------

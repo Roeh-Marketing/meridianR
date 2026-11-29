@@ -2,27 +2,26 @@
 # allow, drawn in R from prior draws (Meridian's own curve functions need a
 # posterior).
 
-.wb_curves_ui <- function(id) {
+# UI fragments for the guided Carryover and Saturation steps.
+.wb_curves_adstock_ui <- function(id, height = 360) {
   ns <- shiny::NS(id)
-  shiny::tagList(
-    .wb_learn_panel("curves"),
-    bslib::layout_columns(
-      col_widths = c(6, 6),
-      bslib::card(
-        full_screen = TRUE,
-        bslib::card_header("Adstock: carryover after one period of media"),
-        shiny::checkboxInput(ns("normalize"), "Show weights as used in the model (summing to 1)", value = FALSE),
-        shiny::plotOutput(ns("adstock"), height = 420)
-      ),
-      bslib::card(
-        full_screen = TRUE,
-        bslib::card_header("Hill: saturation as media grows"),
-        shiny::p(class = "wb-hint",
-          "Media units: 1 is the channel's median population-scaled media level. The rug marks the",
-          "observed levels (approximate: Meridian scales media the same way)."),
-        shiny::plotOutput(ns("hill"), height = 420)
-      )
-    )
+  bslib::card(
+    full_screen = TRUE,
+    bslib::card_header("Carryover the prior allows"),
+    shiny::checkboxInput(ns("normalize"), "Show weights as used in the model (summing to 1)", value = FALSE),
+    shiny::plotOutput(ns("adstock"), height = height)
+  )
+}
+
+.wb_curves_hill_ui <- function(id, height = 360) {
+  ns <- shiny::NS(id)
+  bslib::card(
+    full_screen = TRUE,
+    bslib::card_header("Saturation the priors allow"),
+    shiny::p(class = "wb-hint",
+      "Media units: 1 is the channel's median population-scaled media level. The rug marks the",
+      "observed levels (approximate: Meridian scales media the same way)."),
+    shiny::plotOutput(ns("hill"), height = height)
   )
 }
 

@@ -19,6 +19,11 @@ Initial development release (data and modeling core).
   `prior_table(compare = TRUE)`), saved and compared scenarios, and generated
   code. It returns a `meridian_config()` and can reopen one with `config =`.
   Learn mode explains each tab and marks the simulation truth for `sales`.
+* The prior workbench's Priors tab is now a guided five-step flow (carryover,
+  saturation, effect size, baseline and noise, review and save). Each step
+  shows the curves and densities its priors imply. It replaces the Model and
+  Curves tabs. A new Compare tab overlays the priors, curves and prior checks of
+  up to five saved scenarios. The app gains a teal accent.
 * New vignette, `vignette("choosing-priors")`, and `scripts/learn_meridianR.R`
   now uses the exported prior helpers and `prior_metrics()`.
 * New full-funnel analysis for two-stage models: `full_funnel_analyzer()`,

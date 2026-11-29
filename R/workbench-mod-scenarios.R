@@ -1,6 +1,7 @@
-# Workbench scenarios module: the scenario bar in the sidebar (select, save,
-# save as, delete, notes) and the comparison page. The Model and Priors tabs
-# edit a draft of the selected scenario; saving writes the draft back.
+# Workbench scenarios module: the scenario bar in the sidebar (select and
+# delete), saving in the guided tab's last step, and the Compare tab. The
+# guided Priors tab edits a draft of the selected scenario; saving writes the
+# draft back under its name or a new one.
 
 .wb_scenarios_sidebar_ui <- function(id, initial) {
   ns <- shiny::NS(id)
@@ -9,33 +10,78 @@
     shiny::uiOutput(ns("dirty")),
     shiny::div(
       class = "wb-button-row",
-      shiny::actionButton(ns("save"), "Save", class = "btn-sm btn-primary"),
-      shiny::actionButton(ns("save_as"), "Save as\u2026", class = "btn-sm btn-outline-primary"),
-      shiny::actionButton(ns("delete"), "Delete", class = "btn-sm btn-outline-danger")
+      shiny::actionButton(ns("delete"), "Delete scenario", class = "btn-sm btn-outline-danger")
     ),
-    shiny::textAreaInput(ns("notes"), "Notes", value = initial$scenarios[[initial$selected]]$notes %||% "",
-                         rows = 3, placeholder = "Where the numbers came from")
+    shiny::p(class = "wb-hint", "Edit priors on the Priors tab; save them in its last step.")
   )
 }
 
-.wb_scenarios_page_ui <- function(id) {
+.wb_free_scenario_name <- function(taken) {
+  i <- length(taken) + 1L
+  while (paste0("scenario_", i) %in% taken) i <- i + 1L
+  paste0("scenario_", i)
+}
+
+.wb_scenarios_save_ui <- function(id, initial) {
+  ns <- shiny::NS(id)
+  bslib::card(
+    bslib::card_header("Save this scenario"),
+    shiny::textInput(ns("save_name"), "Name", value = .wb_free_scenario_name(names(initial$scenarios))),
+    shiny::textAreaInput(ns("notes"), "Notes", value = initial$scenarios[[initial$selected]]$notes %||% "",
+                         rows = 3, placeholder = "Where the numbers came from"),
+    shiny::div(
+      class = "wb-button-row",
+      shiny::actionButton(ns("save_new"), "Save as new scenario", class = "btn-accent"),
+      shiny::uiOutput(ns("update_button"), inline = TRUE)
+    ),
+    shiny::p(class = "wb-hint",
+      "Saved scenarios can be compared on the Compare tab and are returned by Done.")
+  )
+}
+
+.wb_scenarios_review_ui <- function(id) {
+  ns <- shiny::NS(id)
+  bslib::card(
+    bslib::card_header("This scenario"),
+    shiny::p(class = "wb-hint", "What differs from Meridian's defaults, as it will appear in the configuration."),
+    shiny::verbatimTextOutput(ns("draft_summary"))
+  )
+}
+
+.wb_compare_ui <- function(id) {
   ns <- shiny::NS(id)
   shiny::tagList(
-    .wb_learn_panel("scenarios"),
+    .wb_learn_panel("compare"),
     bslib::layout_columns(
-      col_widths = c(5, 7),
-      bslib::card(bslib::card_header("Saved scenarios"), shiny::uiOutput(ns("list"))),
-      bslib::card(
+      col_widths = c(3, 9),
+      shiny::div(
+        bslib::card(
+          bslib::card_header("Scenarios to compare"),
+          shiny::selectizeInput(ns("compare_set"), NULL, choices = NULL, multiple = TRUE,
+                                options = list(maxItems = 5, placeholder = "Pick up to five")),
+          shiny::p(class = "wb-hint", "Up to five saved scenarios. Colours stay with each scenario.")
+        ),
+        bslib::card(bslib::card_header("Saved scenarios"), shiny::uiOutput(ns("list")))
+      ),
+      bslib::navset_card_underline(
+        id = ns("compare_view"),
         full_screen = TRUE,
-        bslib::card_header("Compare what the priors imply"),
-        shiny::p(class = "wb-hint",
-          "Runs the prior check for every saved scenario, reusing results when nothing changed.",
-          "The app never fits; fit the scenarios with the script on the Code tab."),
-        shiny::div(bslib::input_task_button(ns("compare"), "Check all scenarios", label_busy = "Sampling priors\u2026")),
-        shiny::uiOutput(ns("compare_status")),
-        shiny::radioButtons(ns("metric"), NULL, inline = TRUE,
-                            choices = c("Share of KPI (%)" = "pct_of_contribution", "ROI" = "roi")),
-        shiny::plotOutput(ns("compare_plot"), height = 440)
+        bslib::nav_panel("Priors", shiny::plotOutput(ns("compare_density"), height = 520)),
+        bslib::nav_panel("Carryover", shiny::plotOutput(ns("compare_adstock"), height = 460)),
+        bslib::nav_panel("Saturation", shiny::plotOutput(ns("compare_hill"), height = 460)),
+        bslib::nav_panel(
+          "Prior check",
+          shiny::p(class = "wb-hint",
+            "Runs the prior check for the selected scenarios, reusing results when nothing changed.",
+            "The app never fits; fit the scenarios with the script on the Code tab."),
+          shiny::div(bslib::input_task_button(ns("compare"), "Check these scenarios",
+                                              label_busy = "Sampling priors\u2026")),
+          shiny::uiOutput(ns("compare_status")),
+          shiny::radioButtons(ns("metric"), NULL, inline = TRUE,
+                              choices = c("Share of KPI (%)" = "pct_of_contribution", "ROI" = "roi")),
+          shiny::plotOutput(ns("compare_plot"), height = 420)
+        ),
+        bslib::nav_panel("Table", shiny::tableOutput(ns("compare_table")))
       )
     )
   )
@@ -88,7 +134,7 @@
 }
 
 .wb_scenarios_server <- function(id, initial, spec, priors, channels, load_spec, load_priors,
-                                 run_check, learn, truth) {
+                                 run_check, learn, truth, data, mapping) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
     scenarios <- shiny::reactiveVal(initial$scenarios)
@@ -113,6 +159,15 @@
         shiny::span(class = "badge text-bg-light mb-2", "Saved")
       }
     })
+    output$draft_summary <- shiny::renderText({
+      d <- tryCatch(draft(), error = function(e) e)
+      if (inherits(d, "error")) return(paste("Not valid yet:", cli::ansi_strip(conditionMessage(d))))
+      paste(format(d), collapse = "\n")
+    })
+    output$update_button <- shiny::renderUI({
+      shiny::actionButton(ns("save_update"), paste0("Update '", selected(), "'"),
+                          class = "btn-outline-primary")
+    })
 
     load <- function(name) {
       s <- scenarios()[[name]]
@@ -133,30 +188,28 @@
     }
     refresh_choices <- function() {
       shiny::updateSelectInput(session, "scenario", choices = names(scenarios()), selected = selected())
+      shiny::updateTextInput(session, "save_name", value = .wb_free_scenario_name(names(scenarios())))
     }
 
-    shiny::observeEvent(input$save, save())
-    shiny::observeEvent(input$save_as, {
-      shiny::showModal(shiny::modalDialog(
-        title = "Save as a new scenario",
-        shiny::textInput(ns("new_name"), "Name", placeholder = "informed_contribution"),
-        footer = shiny::tagList(
-          shiny::modalButton("Cancel"),
-          shiny::actionButton(ns("confirm_save_as"), "Save", class = "btn-primary")
-        )
-      ))
-    })
-    shiny::observeEvent(input$confirm_save_as, {
-      name <- trimws(input$new_name %||% "")
-      if (!nzchar(name) || name %in% names(scenarios())) {
-        shiny::showNotification("Choose a new, non-empty name.", type = "warning")
+    shiny::observeEvent(input$save_new, {
+      name <- trimws(input$save_name %||% "")
+      if (!nzchar(name)) {
+        shiny::showNotification("Give the scenario a name.", type = "warning")
+        return()
+      }
+      if (name %in% names(scenarios())) {
+        shiny::showNotification(sprintf("'%s' already exists. Choose another name, or use Update.", name),
+                                type = "warning")
         return()
       }
       if (save(name)) {
         selected(name)
         refresh_choices()
-        shiny::removeModal()
+        shiny::showNotification(sprintf("Saved '%s'.", name), type = "message")
       }
+    })
+    shiny::observeEvent(input$save_update, {
+      if (save()) shiny::showNotification(sprintf("Updated '%s'.", selected()), type = "message")
     })
     shiny::observeEvent(input$delete, {
       all <- scenarios()
@@ -201,17 +254,63 @@
 
     output$list <- shiny::renderUI({
       all <- scenarios()
+      cols <- .wb_scenario_colors(names(all))
       shiny::tagList(lapply(names(all), function(nm) {
         shiny::div(
           class = paste("wb-scenario", if (identical(nm, selected())) "wb-scenario-selected"),
-          shiny::strong(nm), if (identical(nm, selected())) shiny::span(class = "badge text-bg-primary ms-2", "selected"),
+          shiny::span(class = "wb-swatch", style = paste0("background:", cols[[nm]])),
+          shiny::strong(nm),
+          if (identical(nm, selected())) shiny::span(class = "badge wb-badge-accent ms-2", "editing"),
           shiny::tags$pre(paste(format(all[[nm]]), collapse = "\n"))
         )
       }))
     })
 
+    # ---- Comparison -----------------------------------------------------------
+    # Keep the selection valid as scenarios are saved and deleted: start with
+    # the first five, and add newly saved scenarios while there is room.
+    known_names <- names(initial$scenarios)
+    shiny::observe({
+      all <- names(scenarios())
+      current <- shiny::isolate(input$compare_set) %||% utils::head(known_names, 5L)
+      keep <- intersect(current, all)
+      added <- setdiff(all, known_names)
+      keep <- utils::head(unique(c(keep, added)), 5L)
+      if (!length(keep)) keep <- utils::head(all, 5L)
+      known_names <<- all
+      shiny::updateSelectizeInput(session, "compare_set", choices = all, selected = keep)
+    })
+    compare_set <- shiny::reactive({
+      all <- scenarios()
+      chosen <- intersect(input$compare_set %||% utils::head(names(all), 5L), names(all))
+      shiny::validate(shiny::need(length(chosen), "Pick at least one saved scenario to compare."))
+      all[utils::head(chosen, 5L)]
+    })
+    colors <- shiny::reactive({
+      .wb_selection_colors(names(scenarios()), names(compare_set()))
+    })
+    known <- shiny::reactive(if (isTRUE(learn())) truth() else NULL)
+
+    output$compare_density <- shiny::renderPlot({
+      d <- .wb_compare_density_data(compare_set(), mapping(), data())
+      .wb_compare_plot_density(d, colors(), truth = known())
+    }, res = 96)
+    output$compare_adstock <- shiny::renderPlot({
+      d <- .wb_compare_curves_data(compare_set(), mapping(), data(), "adstock")
+      .wb_compare_plot_curves(d, colors(), "adstock", truth = known())
+    }, res = 96)
+    output$compare_hill <- shiny::renderPlot({
+      d <- .wb_compare_curves_data(compare_set(), mapping(), data(), "hill")
+      .wb_compare_plot_curves(d, colors(), "hill", truth = known(),
+                              observed = .wb_media_units(data(), mapping()))
+    }, res = 96)
+    output$compare_table <- shiny::renderTable(
+      .wb_compare_table(compare_set(), mapping(), data()),
+      striped = TRUE, spacing = "s"
+    )
+
     shiny::observeEvent(input$compare, {
-      compared(lapply(scenarios(), run_check))
+      compared(lapply(compare_set(), run_check))
     })
     output$compare_status <- shiny::renderUI({
       res <- compared()
@@ -227,8 +326,9 @@
       shiny::req(res)
       ok <- Filter(function(r) !is.null(r$result), res)
       shiny::req(length(ok))
-      .wb_compare_plot(ok, input$metric %||% "pct_of_contribution",
-                       if (isTRUE(learn())) truth() else NULL)
+      .wb_compare_check_plot(ok, input$metric %||% "pct_of_contribution",
+                             .wb_selection_colors(names(scenarios()), names(ok)),
+                             truth = known())
     }, res = 96)
 
     list(draft = draft, scenarios = scenarios, selected = selected, dirty = dirty,
@@ -236,7 +336,7 @@
   })
 }
 
-.wb_compare_plot <- function(results, metric, truth = NULL) {
+.wb_compare_check_plot <- function(results, metric, colors, truth = NULL) {
   d <- do.call(rbind, lapply(names(results), function(nm) {
     m <- results[[nm]]$result$metrics
     rows <- lapply(split(m, m$channel), function(x) {
@@ -249,8 +349,9 @@
   d$scenario <- factor(d$scenario, levels = rev(names(results)))
   channels <- unique(unlist(lapply(results, function(r) r$result$metrics$channel)))
   d$channel <- factor(d$channel, levels = channels)
-  p <- ggplot(d, aes(y = .data$scenario, x = .data$median)) +
-    geom_pointrange(aes(xmin = .data$lo, xmax = .data$hi), colour = meridian_colors[1]) +
+  p <- ggplot(d, aes(y = .data$scenario, x = .data$median, colour = .data$scenario)) +
+    geom_pointrange(aes(xmin = .data$lo, xmax = .data$hi), linewidth = 0.7) +
+    scale_colour_manual(values = colors, breaks = names(results), name = NULL) +
     facet_wrap(~channel, scales = "free_x")
   if (!is.null(truth) && identical(metric, "pct_of_contribution")) {
     tr <- rbind(

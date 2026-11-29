@@ -13,22 +13,21 @@ cfg <- run_prior_workbench(config = "mmm-config.yml") # continue a saved setup
 - **Data:** the user maps the columns and fills a channel table, one row per
   channel (label, media column, spend column). They can also upload a CSV. The
   tab reports mapping problems.
-- **Model:** `media_prior_type`, `max_lag`, adstock decay (global or per
-  channel), `hill_before_adstock`, `knots` and advanced options. Only options
-  that differ from Meridian's defaults are recorded.
-- **Priors:** one card per field (the active effect-size field, `alpha_m`,
-  `ec_m`, `slope_m`, and optionally `eta_m` and `sigma`). Each card is shared or
-  per channel, with live densities against Meridian's defaults. It notes what
-  Meridian will do, such as replacing the default ROI prior for a non-revenue
-  KPI, or raising an error for the default mROI prior.
-- **Curves:** `plot_implied_adstock()` and `plot_implied_hill()` for the current
-  priors, with the observed media levels.
+- **Priors** is a guided five-step flow. It sets the shape of the response before its size, because Meridian turns an ROI or contribution prior into a media coefficient through the adstock and Hill curves:
+  1. **Carryover:** `max_lag`, decay type (global or per channel) and `alpha_m`, next to `plot_implied_adstock()`.
+  2. **Saturation:** `hill_before_adstock`, `ec_m` and `slope_m`, next to `plot_implied_hill()` with the observed media levels.
+  3. **Effect size:** `media_prior_type` and its prior (`roi_m`, `mroi_m`, `contribution_m` or `beta_m`), with notes on what Meridian will do, such as replacing the default ROI prior for a non-revenue KPI or raising an error for the default mROI prior.
+  4. **Baseline & noise:** `knots`, `enable_aks`, `media_effects_dist`, `unique_sigma_for_each_geo`, `eta_m` and `sigma`.
+  5. **Review & save:** the scenario as it will appear in the configuration, notes, and saving under a new name or updating the selected scenario.
+
+  Each prior card is shared or per channel, with densities against Meridian's defaults. Only options that differ from Meridian's defaults are recorded.
 - **Prior check:** `sample_prior()`, `prior_metrics()` (share of KPI and ROI by
   channel), `plot_prior_predictive()`, and `prior_table(compare = TRUE)`. The
   first check starts Python. The noise caveat from `prior-checks.md` is always
   shown.
-- **Scenarios:** save, switch and delete named scenarios, and compare their prior
-  share of KPI and ROI.
+- **Compare:** pick up to five saved scenarios and overlay their prior densities,
+  carryover and saturation curves, prior check (share of KPI and ROI), and a
+  table of the priors in use. Colours stay with each scenario.
 - **Code:** the `config_code()` script, the configuration, downloads (`.R`,
   `.yml`, `.json`), and the fit settings for the script.
 - **Done** (or closing the browser) returns a `meridian_config()` of the saved

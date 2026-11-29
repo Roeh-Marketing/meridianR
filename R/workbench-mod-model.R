@@ -15,56 +15,66 @@
   "Coefficient: the raw media coefficient" = "coefficient"
 )
 
-.wb_model_ui <- function(id, spec) {
+# UI fragments, one per guided step. All use the "model" namespace, so the
+# server sees the same inputs wherever they are placed.
+.wb_hint <- function(...) shiny::p(class = "wb-hint", ...)
+
+.wb_model_carryover_ui <- function(id, spec) {
   ns <- shiny::NS(id)
   decay <- spec$adstock_decay_spec %||% "geometric"
   decay_mode <- if (is.list(decay) || length(decay) > 1L) "per_channel" else decay
-  hint <- function(...) shiny::p(class = "wb-hint", ...)
-  shiny::tagList(
-    .wb_learn_panel("model"),
-    bslib::layout_columns(
-      col_widths = c(6, 6),
-      bslib::card(
-        bslib::card_header("Media effect prior"),
-        shiny::radioButtons(ns("media_prior_type"), NULL, choices = .wb_prior_type_choices,
-                            selected = spec$media_prior_type %||% "roi"),
-        hint("Only one effect-size prior is active for paid media. The Priors tab edits it.")
-      ),
-      bslib::card(
-        bslib::card_header("Adstock (carryover)"),
-        shiny::numericInput(ns("max_lag"), "Maximum lag (periods)", value = spec$max_lag %||% 8L,
-                            min = 0, max = 52, step = 1),
-        shiny::radioButtons(
-          ns("decay"), "Decay",
-          choices = c(Geometric = "geometric", Binomial = "binomial", "Per channel" = "per_channel"),
-          selected = decay_mode, inline = TRUE
-        ),
-        shiny::conditionalPanel("input.decay == 'per_channel'", ns = ns, shiny::uiOutput(ns("decay_channels"))),
-        shiny::checkboxInput(ns("hill_before_adstock"), "Apply saturation before adstock",
-                             value = isTRUE(spec$hill_before_adstock))
-      ),
-      bslib::card(
-        bslib::card_header("Baseline"),
-        shiny::textInput(ns("knots"), "Knots", value = paste(spec$knots, collapse = ", "),
-                         placeholder = "Meridian default"),
-        hint(
-          "Blank uses Meridian's default: one knot per time period for geo models (very flexible",
-          "and slower to fit) and one for national models. A single number such as 10 gives a smoother",
-          "baseline; several comma-separated numbers set the knot locations."
-        ),
-        shiny::checkboxInput(ns("enable_aks"), "Automatic knot selection", value = isTRUE(spec$enable_aks))
-      ),
-      bslib::card(
-        bslib::card_header("Advanced"),
-        shiny::selectInput(
-          ns("media_effects_dist"), "Geo distribution of media effects",
-          choices = c("Log-normal (default)" = "log_normal", Normal = "normal"),
-          selected = spec$media_effects_dist %||% "log_normal"
-        ),
-        shiny::checkboxInput(ns("unique_sigma_for_each_geo"), "Separate residual noise for each geo",
-                             value = isTRUE(spec$unique_sigma_for_each_geo))
-      )
-    )
+  bslib::card(
+    bslib::card_header("Carryover settings"),
+    shiny::numericInput(ns("max_lag"), "Maximum lag (periods)", value = spec$max_lag %||% 8L,
+                        min = 0, max = 52, step = 1),
+    shiny::radioButtons(
+      ns("decay"), "Decay",
+      choices = c(Geometric = "geometric", Binomial = "binomial", "Per channel" = "per_channel"),
+      selected = decay_mode, inline = TRUE
+    ),
+    shiny::conditionalPanel("input.decay == 'per_channel'", ns = ns, shiny::uiOutput(ns("decay_channels")))
+  )
+}
+
+.wb_model_saturation_ui <- function(id, spec) {
+  ns <- shiny::NS(id)
+  bslib::card(
+    bslib::card_header("Saturation settings"),
+    shiny::checkboxInput(ns("hill_before_adstock"), "Apply saturation before adstock",
+                         value = isTRUE(spec$hill_before_adstock)),
+    .wb_hint("Meridian applies adstock first by default: carryover builds up, then saturates.")
+  )
+}
+
+.wb_model_effect_ui <- function(id, spec) {
+  ns <- shiny::NS(id)
+  bslib::card(
+    bslib::card_header("Media effect prior type"),
+    shiny::radioButtons(ns("media_prior_type"), NULL, choices = .wb_prior_type_choices,
+                        selected = spec$media_prior_type %||% "roi"),
+    .wb_hint("Only one effect-size prior is active for paid media; its card is below.")
+  )
+}
+
+.wb_model_baseline_ui <- function(id, spec) {
+  ns <- shiny::NS(id)
+  bslib::card(
+    bslib::card_header("Baseline and model structure"),
+    shiny::textInput(ns("knots"), "Knots", value = paste(spec$knots, collapse = ", "),
+                     placeholder = "Meridian default"),
+    .wb_hint(
+      "Blank uses Meridian's default: one knot per time period for geo models (very flexible",
+      "and slower to fit) and one for national models. A single number such as 10 gives a smoother",
+      "baseline; several comma-separated numbers set the knot locations."
+    ),
+    shiny::checkboxInput(ns("enable_aks"), "Automatic knot selection", value = isTRUE(spec$enable_aks)),
+    shiny::selectInput(
+      ns("media_effects_dist"), "Geo distribution of media effects",
+      choices = c("Log-normal (default)" = "log_normal", Normal = "normal"),
+      selected = spec$media_effects_dist %||% "log_normal"
+    ),
+    shiny::checkboxInput(ns("unique_sigma_for_each_geo"), "Separate residual noise for each geo",
+                         value = isTRUE(spec$unique_sigma_for_each_geo))
   )
 }
 

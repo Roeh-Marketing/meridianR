@@ -231,6 +231,9 @@ plot_prior_density <- function(priors, show_default = TRUE, truth = NULL, channe
     if (!is.data.frame(truth) || !all(c("parameter", "value") %in% names(truth))) {
       cli::cli_abort("{.arg truth} must be a data frame with {.field parameter} and {.field value} columns.")
     }
+    if ("channel" %in% names(truth)) {
+      truth$channel <- factor(truth$channel, levels = union(levels(d$channel), unique(truth$channel)))
+    }
     p <- p + geom_vline(
       data = truth, aes(xintercept = .data$value),
       linetype = "dotted", colour = "grey20"
@@ -286,6 +289,7 @@ plot_implied_adstock <- function(alpha, max_lag = 8L, decay = "geometric", norma
     }))
     curves <- curves[curves$channel %in% d$channel | all(d$channel == "all"), ]
     if (all(d$channel == "all")) curves$channel <- "all"
+    curves$channel <- factor(curves$channel, levels = levels(d$channel))
     p <- p + geom_line(data = curves, aes(x = .data$lag, y = .data$weight),
                        linetype = "dashed", colour = "grey20")
   }
@@ -323,6 +327,7 @@ plot_implied_hill <- function(ec, slope = prior_deterministic(1),
     }))
     if (all(d$channel == "all")) curves$channel <- "all"
     curves <- curves[curves$channel %in% d$channel, ]
+    curves$channel <- factor(curves$channel, levels = levels(d$channel))
     p <- p + geom_line(data = curves, aes(x = .data$media_units, y = .data$value),
                        linetype = "dashed", colour = "grey20")
   }
@@ -332,6 +337,7 @@ plot_implied_hill <- function(ec, slope = prior_deterministic(1),
     }
     obs <- observed[observed$media_units <= max(media_units), , drop = FALSE]
     if (all(d$channel == "all")) obs$channel <- "all"
+    obs$channel <- factor(obs$channel, levels = levels(d$channel))
     p <- p + geom_rug(data = obs, aes(x = .data$media_units), sides = "b",
                       alpha = 0.3, colour = "grey30", inherit.aes = FALSE)
   }

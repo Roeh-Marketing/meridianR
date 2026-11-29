@@ -170,9 +170,9 @@ run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE,
 .wb_asset <- function(...) system.file("app", ..., package = "meridianR")
 
 .wb_ui <- function(initial, learn = FALSE) {
-  scenario <- initial$scenarios[[initial$selected]]
   bslib::page_navbar(
-    title = "meridianR prior workbench",
+    title = shiny::HTML('meridian<span class="wb-accent">R</span> prior workbench'),
+    window_title = "meridianR prior workbench",
     id = "tab",
     theme = .wb_theme(),
     fillable = FALSE,
@@ -189,11 +189,9 @@ run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE,
       shiny::useBusyIndicators()
     ),
     bslib::nav_panel("Data", .wb_data_ui("data", initial)),
-    bslib::nav_panel("Model", .wb_model_ui("model", scenario$spec)),
-    bslib::nav_panel("Priors", .wb_priors_ui("priors", scenario, initial$mapping$channels$channel)),
-    bslib::nav_panel("Curves", .wb_curves_ui("curves")),
+    bslib::nav_panel("Priors", .wb_guided_ui(initial)),
     bslib::nav_panel("Prior check", .wb_check_ui("check", initial$check)),
-    bslib::nav_panel("Scenarios", .wb_scenarios_page_ui("scenarios")),
+    bslib::nav_panel("Compare", .wb_compare_ui("scenarios")),
     bslib::nav_panel("Code", .wb_code_ui("code", initial$fit)),
     bslib::nav_spacer(),
     bslib::nav_item(bslib::input_switch("learn", "Learn mode", value = learn))
@@ -245,8 +243,10 @@ run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE,
       "scenarios", initial,
       spec = model_mod$spec, priors = priors_mod$priors, channels = channels,
       load_spec = model_mod$load, load_priors = priors_mod$load,
-      run_check = check_mod$run, learn = learn, truth = truth
+      run_check = check_mod$run, learn = learn, truth = truth,
+      data = data_mod$data, mapping = data_mod$mapping
     )
+    .wb_guided_server(input, session)
 
     config_args <- shiny::reactive({
       shiny::validate(shiny::need(!length(data_mod$issues()), "Fix the data mapping on the Data tab first."))

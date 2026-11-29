@@ -33,7 +33,7 @@
 /* Scenario bar and list */
 .wb-button-row { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
 .wb-scenario { border: 1px solid #e8d8b8; border-radius: 0.5rem; padding: 0.5rem 0.75rem; margin-bottom: 0.6rem; }
-.wb-scenario-selected { border-color: #15233f; }
+.wb-scenario-selected { border-color: var(--wb-accent); }
 .wb-scenario pre { margin: 0.4rem 0 0; font-size: 0.78rem; white-space: pre-wrap; background: transparent; border: 0; padding: 0; }
 
 /* Code and tables */
@@ -41,7 +41,43 @@
 .wb-table td, .wb-table th { vertical-align: middle; }
 .wb-table code { white-space: normal; }
 
-/* Learn-mode switch on the dark navbar */
+/* ---- meridianR accent ------------------------------------------------------
+   A vivid teal on the Roeh navy/cream theme, used only in small details so the
+   app reads as meridianR among the Roeh packages. */
+:root {
+  --wb-accent: #0E9AA7;
+  --wb-accent-dark: #0B7C86; /* for text on cream: 4.5:1 */
+  --wb-accent-soft: rgba(14, 154, 167, 0.12);
+}
+.wb-accent { color: var(--wb-accent); font-weight: 700; }
+.navbar .wb-accent { color: #3FD0DC; } /* brighter on the navy bar */
+
+/* Active top-level tab: accent underline. */
+.navbar .nav-link { border-bottom: 3px solid transparent; }
+.navbar .nav-link.active { border-bottom-color: var(--wb-accent); }
+
+/* Learn-mode switch on the dark navbar. */
 .navbar .form-check-input { background-color: transparent; border-color: rgba(255, 255, 255, 0.7); }
-.navbar .form-check-input:checked { background-color: #E5B94E; border-color: #E5B94E; }
+.navbar .form-check-input:checked { background-color: var(--wb-accent); border-color: var(--wb-accent); }
 .navbar .form-check-label { color: #fff; }
+
+/* Guided steps. */
+#priors_step.nav-pills { gap: 0.4rem; margin-bottom: 1rem; }
+#priors_step.nav-pills .nav-link { border: 1px solid #e8d8b8; color: #3a4a6b; background: #fff; }
+#priors_step.nav-pills .nav-link.active { background: var(--wb-accent); border-color: var(--wb-accent); color: #fff; }
+.wb-step-nav { display: flex; gap: 0.5rem; align-items: center; margin: 0.5rem 0 1.5rem; }
+
+/* Accent buttons, badges and focus rings. */
+.btn-accent { background: var(--wb-accent); border-color: var(--wb-accent); color: #fff; }
+.btn-accent:hover, .btn-accent:focus { background: var(--wb-accent-dark); border-color: var(--wb-accent-dark); color: #fff; }
+.wb-badge-accent { background: var(--wb-accent); color: #fff; }
+.form-control:focus, .form-select:focus, .selectize-input.focus, .btn:focus-visible {
+  border-color: var(--wb-accent);
+  box-shadow: 0 0 0 0.2rem var(--wb-accent-soft);
+}
+.form-check-input:checked { background-color: var(--wb-accent); border-color: var(--wb-accent); }
+.wb-learn { border-left: 4px solid var(--wb-accent); }
+
+/* Scenario colour swatch (matches the Compare plots). */
+.wb-swatch { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 0.2rem;
+  margin-right: 0.4rem; vertical-align: -0.05rem; }

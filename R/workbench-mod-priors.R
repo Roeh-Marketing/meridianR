@@ -267,42 +267,44 @@
 
 # ---- The priors tab ---------------------------------------------------------------
 
-.wb_priors_ui <- function(id, scenario, channels) {
+# UI fragments for the guided steps, all in the "priors" namespace. The
+# editors' inputs and the per-step density plots live in different steps but
+# share one module server.
+.wb_priors_editors_ui <- function(id, scenario, fields) {
   ns <- shiny::NS(id)
-  priors <- scenario$priors
-  effect_panels <- lapply(names(.wb_effect_fields), function(type) {
+  lapply(fields, function(f) .wb_prior_editor_ui(ns(f), f, scenario$priors[[f]]))
+}
+
+.wb_priors_effect_editors_ui <- function(id, scenario) {
+  ns <- shiny::NS(id)
+  lapply(names(.wb_effect_fields), function(type) {
     f <- .wb_effect_fields[[type]]
     shiny::conditionalPanel(sprintf("output.effect_type == '%s'", type), ns = ns,
-                            .wb_prior_editor_ui(ns(f), f, priors[[f]]))
+                            .wb_prior_editor_ui(ns(f), f, scenario$priors[[f]]))
   })
-  shiny::tagList(
-    .wb_learn_panel("priors"),
-    bslib::layout_columns(
-      col_widths = c(5, 7),
-      shiny::div(
-        effect_panels,
-        lapply(.wb_shape_fields, function(f) .wb_prior_editor_ui(ns(f), f, priors[[f]])),
-        bslib::accordion(
-          open = any(.wb_advanced_fields %in% names(priors)),
-          bslib::accordion_panel(
-            "Geo variation and noise",
-            lapply(.wb_advanced_fields, function(f) .wb_prior_editor_ui(ns(f), f, priors[[f]]))
-          )
-        )
-      ),
-      shiny::div(
-        class = "wb-sticky",
-        shiny::uiOutput(ns("notes")),
-        bslib::card(
-          full_screen = TRUE,
-          bslib::card_header("Prior densities"),
-          shiny::p(class = "wb-hint", "Solid: the prior in use. Dashed: Meridian's default for the field."),
-          shiny::plotOutput(ns("density"), height = 560)
-        )
-      )
-    )
+}
+
+.wb_priors_density_ui <- function(id, step, height = 300) {
+  ns <- shiny::NS(id)
+  bslib::card(
+    full_screen = TRUE,
+    bslib::card_header("Prior densities"),
+    shiny::p(class = "wb-hint", "Solid: the prior in use. Dashed: Meridian's default for the field."),
+    shiny::plotOutput(ns(paste0("density_", step)), height = height)
   )
 }
+
+.wb_priors_notes_ui <- function(id) {
+  shiny::uiOutput(shiny::NS(id)("notes"))
+}
+
+# Fields shown in each step's density plot.
+.wb_step_fields <- list(
+  carryover = "alpha_m",
+  saturation = c("ec_m", "slope_m"),
+  effect = unname(.wb_effect_fields),
+  baseline = .wb_advanced_fields
+)
 
 .wb_priors_server <- function(id, channels, prior_type, data, mapping, learn, truth,
                               initial = list()) {
@@ -367,15 +369,29 @@
     })
     priors_or_empty <- shiny::reactive(tryCatch(priors(), error = function(e) list()))
 
-    output$density <- shiny::renderPlot({
-      p <- all()
+    # One density plot per guided step. Effect fields show only the active
+    # one; baseline fields show their prior in use, custom or default.
+    density_for <- function(step) {
+      fields <- .wb_step_fields[[step]]
+      p <- if (identical(step, "baseline")) {
+        lapply(stats::setNames(fields, fields), function(f) editors[[f]]$effective())
+      } else {
+        all()[intersect(fields, names(all()))]
+      }
+      p <- compact(p)
       shiny::req(length(p))
       if (!is.null(roi_rewrite()) && is.null(editors$roi_m$dist()) && "roi_m" %in% names(p)) {
         names(p)[names(p) == "roi_m"] <- "roi_m (replaced)"
       }
       tr <- if (isTRUE(learn())) .wb_truth_density(truth(), p) else NULL
       plot_prior_density(p, truth = tr) + labs(title = NULL)
-    }, res = 96)
+    }
+    for (step in names(.wb_step_fields)) {
+      local({
+        st <- step
+        output[[paste0("density_", st)]] <- shiny::renderPlot(density_for(st), res = 96)
+      })
+    }
 
     load <- function(priors) {
       for (f in .wb_prior_fields) editors[[f]]$load(priors[[f]])
