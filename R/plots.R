@@ -62,6 +62,82 @@ plot_model_fit <- function(model, ...) {
     theme_meridian()
 }
 
+#' Plot the outcome-level prior predictive check
+#'
+#' Shows the prior interval for Meridian's expected KPI alongside the observed
+#' KPI. The interval represents uncertainty in the expected outcome across
+#' prior parameter draws and excludes observation-level likelihood noise.
+#'
+#' @param model A `meridian_model` with prior draws already sampled.
+#' @param confidence_level Width of the central prior interval.
+#' @param aggregate_geos,aggregate_times Passed to [prior_predictive()].
+#' @return A ggplot object.
+#' @seealso [prior_predictive()], [sample_prior()]
+#' @export
+plot_prior_predictive <- function(model,
+                                 confidence_level = 0.9,
+                                 aggregate_geos = TRUE,
+                                 aggregate_times = FALSE) {
+  if (!is.numeric(confidence_level) || length(confidence_level) != 1L ||
+      is.na(confidence_level) || confidence_level <= 0 || confidence_level >= 1) {
+    cli::cli_abort("{.arg confidence_level} must be between 0 and 1.")
+  }
+  d <- prior_predictive(model, aggregate_geos, aggregate_times)
+  keys <- intersect(c("geo", "time"), names(d))
+  if (length(keys)) {
+    groups <- split(seq_len(nrow(d)), interaction(d[keys], drop = TRUE, lex.order = TRUE))
+    summary <- do.call(rbind, lapply(groups, function(i) {
+      x <- d$expected[i]
+      q <- stats::quantile(x, c((1 - confidence_level) / 2, 0.5,
+        1 - (1 - confidence_level) / 2), names = FALSE, na.rm = TRUE)
+      row <- d[i[1], keys, drop = FALSE]
+      row$ci_lo <- q[1]
+      row$estimate <- q[2]
+      row$ci_hi <- q[3]
+      row$actual <- d$actual[i[1]]
+      row
+    }))
+    summary <- tibble::as_tibble(summary)
+  } else {
+    q <- stats::quantile(d$expected, c((1 - confidence_level) / 2, 0.5,
+      1 - (1 - confidence_level) / 2), names = FALSE, na.rm = TRUE)
+    summary <- tibble::tibble(
+      x = "All data", ci_lo = q[1], estimate = q[2], ci_hi = q[3],
+      actual = d$actual[1]
+    )
+  }
+
+  if ("time" %in% names(summary)) {
+    summary$time <- as.Date(summary$time)
+    p <- ggplot(summary, aes(x = .data$time)) +
+      geom_ribbon(aes(ymin = .data$ci_lo, ymax = .data$ci_hi),
+        alpha = 0.2, fill = meridian_colors[4]
+      ) +
+      geom_line(aes(y = .data$estimate, colour = "Prior expected KPI"), linewidth = 0.7) +
+      geom_line(aes(y = .data$actual, colour = "Observed KPI"), linewidth = 0.5)
+    if ("geo" %in% names(summary)) p <- p + facet_wrap(~geo, scales = "free_y")
+  } else {
+    x <- if ("geo" %in% names(summary)) summary$geo else summary$x
+    summary$.x <- factor(x, levels = unique(x))
+    p <- ggplot(summary, aes(x = .data$.x)) +
+      geom_linerange(aes(ymin = .data$ci_lo, ymax = .data$ci_hi),
+        colour = meridian_colors[4], linewidth = 1
+      ) +
+      geom_point(aes(y = .data$estimate, colour = "Prior expected KPI"), size = 2) +
+      geom_point(aes(y = .data$actual, colour = "Observed KPI"), size = 2)
+  }
+  p +
+    scale_colour_manual(
+      values = c("Prior expected KPI" = meridian_colors[4], "Observed KPI" = "grey30"),
+      name = NULL
+    ) +
+    labs(
+      x = NULL, y = "KPI", title = "Prior predictive check",
+      subtitle = sprintf("Central %.0f%% interval of expected outcomes across prior draws", confidence_level * 100)
+    ) +
+    theme_meridian()
+}
+
 #' Plot return on investment by channel
 #'
 #' @param model A fitted `meridian_model` (or an [analyzer()]).

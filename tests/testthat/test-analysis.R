@@ -20,6 +20,30 @@ test_that("analyzer() is reusable and accessors accept it", {
   expect_s3_class(summary_metrics(a), "tbl_df")
 })
 
+test_that("prior predictive outcomes work before posterior fitting", {
+  skip_if_no_meridian()
+  input <- as_meridian_input(
+    toy_df(n_geos = 2, n_weeks = 12),
+    kpi = "kpi", geo = "geo", population = "population",
+    media_spend = "tv_spend", media = "tv_impr", media_channels = "TV",
+    controls = "price"
+  )
+  mmm <- meridian_model(input, model_spec(max_lag = 2))
+  sample_prior(mmm, n_draws = 8, seed = 1)
+
+  prior <- prior_predictive(mmm)
+  expect_s3_class(prior, "tbl_df")
+  expect_true(all(c("chain", "draw", "time", "expected", "actual") %in% names(prior)))
+  expect_equal(length(unique(prior$time)), 12L)
+  expect_true(all(is.finite(prior$expected)))
+  expect_true(all(is.finite(prior$actual)))
+
+  by_geo <- prior_predictive(mmm, aggregate_geos = FALSE)
+  expect_true("geo" %in% names(by_geo))
+  expect_equal(length(unique(by_geo$geo)), 2L)
+  expect_s3_class(plot_prior_predictive(mmm), "ggplot")
+})
+
 test_that("plot_* functions return ggplot objects", {
   skip_if_no_meridian()
   mmm <- fitted_toy_model()

@@ -75,7 +75,36 @@ experiments.
 
 Inspect configured or model-expanded priors with `prior_table()`, extract tidy
 prior/posterior draws with `model_draws()`, and compare distributions with
-`plot_prior_posterior()`.
+`plot_prior_posterior()`. For an outcome-level check before fitting, use
+`prior_predictive()` and `plot_prior_predictive()` to see the KPI implied by
+the prior draws beside the observed KPI. This interval reflects uncertainty in
+the expected outcome, without observation-level likelihood noise.
+
+To explore a model interactively, launch the optional Shiny workbench with
+`run_prior_workbench()`. It starts with the simulated `sales` data (or accepts
+your own long-format data frame), lets you map the panel columns and set a
+contribution prior, then shows expanded priors, the outcome-level prior check,
+and reproducible R code. Install `shiny` first if needed.
+
+## Using meridianR with coding assistants
+
+meridianR ships an [Agent Skill](https://agentskills.io) named `meridianr`. It
+teaches coding assistants to build models with meridianR's exported functions,
+to inspect configured and effective priors, to run prior-only outcome checks
+and explain that their interval excludes observation-level noise, and to turn a
+reviewed configuration into a reproducible R script.
+
+[btw](https://posit-dev.github.io/btw/) finds the skill automatically in any
+session where meridianR is attached. To install it into a project for Claude
+Code or another assistant:
+
+```r
+btw::btw_skill_install_package("meridianR", scope = ".claude/skills")
+```
+
+The skill's files are in `system.file("skills", "meridianr", package = "meridianR")`.
+It matches the installed version of meridianR, and the package tests check that
+every function it names is still exported.
 
 ## Choosing the Python environment
 

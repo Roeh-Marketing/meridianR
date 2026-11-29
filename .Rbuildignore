@@ -11,5 +11,5 @@
 ^\.claude$
 ^\.DS_Store$
 ^scripts$
-^\.meridian-test-env$
+^\.meridian-.*-env$
 ^\.uv-python$

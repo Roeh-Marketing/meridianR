@@ -390,9 +390,14 @@ prior_check <- function(spec, n = PRIOR_DRAWS) {
   m <- meridian_model(input, spec)
   sample_prior(m, n, seed = SEED)
   sm <- summary_metrics(m, include_posterior = FALSE)
+  print(plot_prior_predictive(m))
   sm[sm$metric %in% c("mean", "ci_lo", "ci_hi"),
      c("channel", "metric", "roi", "pct_of_contribution")]
 }
+
+# The outcome-level prior view is a separate check from channel metrics above.
+# It compares the prior distribution of expected KPI to the observed KPI, with
+# no MCMC required. Its interval does not include observation-level noise.
 
 # Default priors: media is expected to drive ~28% of conversions (90% interval
 # roughly 12-50%). The truth is ~17%.
