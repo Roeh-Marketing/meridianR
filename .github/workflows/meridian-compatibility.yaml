@@ -25,9 +25,14 @@ jobs:
     env:
       MERIDIAN_VERSION: ${{ matrix.meridian-version }}
       MERIDIAN_BACKEND: ${{ matrix.backend }}
-      MPLCONFIGDIR: ${{ runner.temp }}/matplotlib
+      # Run the Python-backed tests (skip_on_cran() would otherwise skip them).
+      NOT_CRAN: "true"
 
     steps:
+      # The runner context isn't available in job-level env, so set it here.
+      - name: Set Matplotlib config directory
+        run: echo "MPLCONFIGDIR=$RUNNER_TEMP/matplotlib" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v6
 
       - uses: actions/setup-python@v6
