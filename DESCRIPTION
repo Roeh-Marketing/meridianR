@@ -17,14 +17,17 @@ Imports:
     cli,
     generics,
     ggplot2,
+    jsonlite,
     reticulate (>= 1.41.0),
     rlang,
     scales,
     tibble
 Suggests:
+    bslib (>= 0.9.0),
     knitr,
+    later,
     rmarkdown,
-    shiny,
+    shiny (>= 1.8.1),
     testthat (>= 3.0.0),
     withr,
     yaml

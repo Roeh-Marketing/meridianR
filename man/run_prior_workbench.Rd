@@ -2,23 +2,65 @@
 % Please edit documentation in R/prior-workbench.R
 \name{run_prior_workbench}
 \alias{run_prior_workbench}
-\title{Launch the prior exploration workbench}
+\title{Launch the prior workbench}
 \usage{
-run_prior_workbench(data = NULL, launch.browser = interactive())
+run_prior_workbench(
+  data = NULL,
+  config = NULL,
+  learn = FALSE,
+  launch.browser = interactive()
+)
 }
 \arguments{
-\item{data}{A data frame in geo-time long form. Defaults to the package's
-simulated \code{sales} data, which can be replaced through the file picker.}
+\item{data}{A data frame in geo-time long form. Defaults to the simulated
+\code{sales} data; the app can also load a CSV file.}
+
+\item{config}{A \code{\link[=meridian_config]{meridian_config()}}, or the path to one saved with
+\code{\link[=write_config]{write_config()}}, to continue from. Its column mapping and scenarios are
+loaded into the app. When \code{data} is \code{NULL}, the configuration's
+\code{"package:"} or \code{"file:"} data source is used if it can be found.}
+
+\item{learn}{Start in learn mode?}
 
 \item{launch.browser}{Whether to open the app in a browser. Defaults to
 \code{interactive()}.}
 }
 \value{
-The Shiny app's return value, invisibly.
+A \code{meridian_config}, or \code{NULL} if the app closed before the setup
+was valid.
 }
 \description{
-Opens a local Shiny app for mapping a panel data frame into a Meridian model,
-setting a contribution prior, and checking prior-implied KPI outcomes before
-fitting. The app does not run MCMC. It is an optional companion for exploring
-model setup; all selected values are shown as reproducible R code.
+Opens a local Shiny app for setting up a Meridian model and checking what its
+priors imply before any fitting. The app maps a panel data frame to
+Meridian's inputs, edits the model options and the paid-media priors, draws
+the adstock and Hill curves the priors allow, runs prior-only checks
+(\code{\link[=sample_prior]{sample_prior()}}, \code{\link[=prior_metrics]{prior_metrics()}}, \code{\link[=plot_prior_predictive]{plot_prior_predictive()}}), and
+compares named prior scenarios. It never runs MCMC.
+}
+\details{
+When you press \strong{Done} (or close the browser tab), the app returns a
+\code{\link[=meridian_config]{meridian_config()}} with the column mapping and the saved scenarios. Save it
+with \code{\link[=write_config]{write_config()}}, turn it into a script with \code{\link[=config_code]{config_code()}}, or build
+the model with \code{\link[=config_model]{config_model()}}. The Code tab shows and downloads the same
+script.
+
+Learn mode adds explanations to every tab. With the simulated \code{sales} data
+it also draws the values used to simulate the data, so you can see whether a
+prior covers them. Only the adstock rate is directly comparable: the
+simulation's Hill curve is defined on spend rather than Meridian's media
+units.
+
+The prior checks start Python and Meridian the first time they run, which
+takes 10 to 30 seconds. Everything else in the app is pure R.
+}
+\examples{
+\dontrun{
+cfg <- run_prior_workbench(learn = TRUE)
+write_config(cfg, "mmm-config.yml")
+writeLines(config_code(cfg), "mmm.R")
+}
+}
+\seealso{
+\code{\link[=meridian_config]{meridian_config()}}, \code{\link[=config_code]{config_code()}}, \code{\link[=prior_metrics]{prior_metrics()}},
+\code{\link[=plot_implied_adstock]{plot_implied_adstock()}}
 }

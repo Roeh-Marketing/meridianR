@@ -17,10 +17,13 @@ prior_table(mmm, fields = c("roi_m", "alpha_m", "ec_m", "sigma"))   # what Merid
   channel, geo or knot and applies data-dependent rules.
 - Always inspect the model's table before trusting "the defaults". It can differ
   from the configuration in the ways below.
+- `prior_table(mmm, compare = TRUE)` adds the configured prior
+  (`configured_distribution`, `configured_parameters`), a `changed` flag, and a
+  `note` explaining the change.
 
 ## Non-revenue KPIs: the ROI prior is replaced
 
-Meridian replaces `roi_m` when all of these hold:
+Meridian replaces `roi_m` and `roi_rf` when all of these hold:
 
 - `kpi_type` is `"non_revenue"` and there is no `revenue_per_kpi`;
 - every paid channel uses `media_prior_type = "roi"` (and `rf_prior_type`, if
@@ -35,8 +38,21 @@ LogNormal derived from a total media contribution prior with mean 0.4 and sd 0.2
 - `sigma = sqrt(log(roi_sd^2 / roi_mean^2 + 1))`, `mu = log(roi_mean) - sigma^2 / 2`
 
 For the bundled `sales` data this gives LogNormal(-3.77, 0.59), a median of about
-0.023 conversions per dollar, instead of LogNormal(0.2, 0.9). To avoid the rule,
-set `roi_m` explicitly or use a contribution prior.
+0.023 conversions per dollar, instead of LogNormal(0.2, 0.9). Preview it without
+building a model:
+
+```r
+roi_prior_from_contribution(sales$conversions, sales[c("tv_spend", "search_spend")])
+```
+
+To avoid the rule, set `roi_m` explicitly (the function above is a reasonable
+starting point) or use a contribution prior.
+
+## National models
+
+For a national model Meridian fixes the geo-level priors
+(`tau_g_excl_baseline`, `eta_*`, `xi_*`) at zero and warns.
+`prior_table(mmm, compare = TRUE)` marks them as changed.
 
 ## Configurations Meridian rejects
 

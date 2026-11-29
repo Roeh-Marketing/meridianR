@@ -44,13 +44,18 @@ observation noise, so individual weeks can sit outside it."
 ## 2. Channel level: ROI and contribution
 
 ```r
-pm <- summary_metrics(mmm, include_posterior = FALSE)  # Meridian >= 2.2 only
+pm <- prior_metrics(mmm)
 pm[pm$metric %in% c("mean", "ci_lo", "ci_hi"),
    c("channel", "metric", "roi", "pct_of_contribution")]
+prior_metrics(mmm, draws = TRUE)   # one row per prior draw
 ```
 
-- `include_posterior = FALSE` exists only in Meridian 2.2 and later. On 1.7.x
-  `summary_metrics()` needs a fitted model; check `meridian_version()` first.
+- `prior_metrics()` works with every supported Meridian release and matches
+  Meridian's `summary_metrics()` definitions. Use it rather than
+  `summary_metrics(include_posterior = FALSE)`, which needs Meridian 2.2 or
+  later.
+- `pct_of_contribution` is relative to the mean prior expected outcome. The
+  `"All Channels"` row adds the paid channels together.
 - Compare the prior intervals with what the business believes. If the prior says
   media drives 1% or 90% of the KPI and nobody believes that, change it now.
 
@@ -67,7 +72,7 @@ prior_table(mmm, fields = c("roi_m", "contribution_m", "alpha_m", "ec_m"))
 prior_check <- function(input, spec, n_draws = 500, seed = 2025) {
   mmm <- meridian_model(input, spec)
   sample_prior(mmm, n_draws = n_draws, seed = seed)
-  list(model = mmm, plot = plot_prior_predictive(mmm))
+  list(model = mmm, metrics = prior_metrics(mmm), plot = plot_prior_predictive(mmm))
 }
 
 checks <- lapply(
@@ -83,3 +88,6 @@ checks <- lapply(
 )
 checks$informed_contribution$plot
 ```
+
+To record scenarios like these for review and generate this code, use a
+configuration; see `config-to-code.md`.

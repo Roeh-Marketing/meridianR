@@ -16,9 +16,14 @@ default. Constructors:
 | `prior_deterministic()` | `loc` (a fixed value) |
 
 - A scalar parameter applies to every channel. A vector gives one prior per
-  channel, **in channel order** (the order of `media_channels`).
-- In this version the constructors return Python distributions, so Meridian must
-  be importable.
+  channel, **in channel order** (the order of `media_channels`). Naming the
+  values, as in `prior_beta(c(TV = 3, Search = 2), 20)`, documents the mapping;
+  Meridian still receives them in the order given.
+- The constructors return pure-R `meridian_dist` objects, so they print, plot
+  and save without Python. `prior_distribution()` converts them for Meridian;
+  `as_tfd()` does that conversion on its own.
+- `prior_fields()` lists every field below with its role, support and default,
+  without Python.
 
 ```r
 prior_distribution(alpha_m = prior_beta(1, 3))              # short carryover, all channels
@@ -80,13 +85,16 @@ effect.
 - `sigma`, `knot_values`, `gamma_*`, `tau_g_excl_baseline`: Meridian's internal
   scaled-KPI scale, which is why their defaults look generic.
 
-Translate beliefs into a prior and check the interval in plain R before using it.
+Translate beliefs into a prior and check it in plain R before using it.
 "TV drives roughly 10 to 15% of conversions" could be:
 
 ```r
 3 / (3 + 20)                       # mean 0.13
 qbeta(c(0.05, 0.95), 3, 20)        # 90% interval
-prior_distribution(contribution_m = prior_beta(c(3, 2), c(20, 30)))   # TV, Search
+contribution <- prior_beta(c(TV = 3, Search = 2), c(TV = 20, Search = 30))
+prior_density(contribution)        # tidy densities
+plot_prior_density(list(contribution_m = contribution))   # with Meridian's default dashed
+prior_distribution(contribution_m = contribution)
 ```
 
 ## Model options (`model_spec()`)
@@ -104,12 +112,5 @@ prior_distribution(contribution_m = prior_beta(c(3, 2), c(20, 30)))   # TV, Sear
 
 ## Adstock and Hill shapes
 
-- Geometric adstock weight at lag `l`: `alpha^l`. It peaks immediately and
-  decays exponentially.
-- Binomial adstock weight: `(1 - l / (max_lag + 1))^(1 / alpha - 1)`. It reaches
-  zero at the end of the window, so `max_lag` bounds the carryover.
-- Higher `alpha` means longer carryover in both, but the same `alpha` value means
-  different things under the two decay types.
-- Hill saturation: `x^slope / (x^slope + ec^slope)`, with `x` in channel-median
-  media units. With the default `slope_m = 1` the curve is concave; a slope prior
-  above 1 allows S-shapes.
+See `curves.md` for the formulas and for plotting what `alpha_m`, `ec_m` and
+`slope_m` priors imply.

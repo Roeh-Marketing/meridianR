@@ -207,3 +207,11 @@ test_that("the skill states the outcome-interval noise caveat verbatim", {
   expect_true(grepl(caveat, squish(file.path(path, "SKILL.md")), fixed = TRUE))
   expect_true(grepl(caveat, squish(file.path(path, "references", "prior-checks.md")), fixed = TRUE))
 })
+
+test_that("the skill's pure-R examples run without Python", {
+  path <- skill_path()
+  for (block in r_code_blocks(file.path(path, "references", "curves.md"))) {
+    env <- new.env(parent = asNamespace("meridianR"))
+    expect_no_error(eval(parse(text = paste(block$code, collapse = "\n")), envir = env))
+  }
+})

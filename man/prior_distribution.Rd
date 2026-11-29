@@ -7,7 +7,9 @@
 prior_distribution(...)
 }
 \arguments{
-\item{...}{Named priors, e.g. \code{roi_m = prior_lognormal(0.2, 0.9)}.}
+\item{...}{Named priors, e.g. \code{roi_m = prior_lognormal(0.2, 0.9)}. Each value
+is a \code{meridian_dist} from a \verb{prior_*()} constructor, or a Python
+TensorFlow-Probability distribution.}
 }
 \value{
 A \code{meridian_prior} object.
@@ -20,10 +22,8 @@ default. The most commonly customized priors are the ROI priors \code{roi_m}
 (media) and \code{roi_rf} (reach & frequency).
 }
 \details{
-Accepted names are the fields of Meridian's \code{PriorDistribution}, including:
-\code{roi_m}, \code{roi_rf}, \code{mroi_m}, \code{mroi_rf}, \code{contribution_m}, \code{contribution_rf},
-\code{beta_m}, \code{beta_rf}, \code{alpha_m} (adstock), \code{ec_m}, \code{slope_m} (Hill saturation),
-\code{sigma}, \code{tau_g_excl_baseline}, and \code{knot_values}.
+Accepted names are the fields of Meridian's \code{PriorDistribution}; see
+\code{\link[=prior_fields]{prior_fields()}} for the full list with descriptions and defaults.
 }
 \examples{
 \dontrun{
