@@ -18,7 +18,9 @@ prior_distribution(...)
 
 - ...:
 
-  Named priors, e.g. `roi_m = prior_lognormal(0.2, 0.9)`.
+  Named priors, e.g. `roi_m = prior_lognormal(0.2, 0.9)`. Each value is
+  a `meridian_dist` from a `prior_*()` constructor, or a Python
+  TensorFlow-Probability distribution.
 
 ## Value
 
@@ -26,11 +28,9 @@ A `meridian_prior` object.
 
 ## Details
 
-Accepted names are the fields of Meridian's `PriorDistribution`,
-including: `roi_m`, `roi_rf`, `mroi_m`, `mroi_rf`, `contribution_m`,
-`contribution_rf`, `beta_m`, `beta_rf`, `alpha_m` (adstock), `ec_m`,
-`slope_m` (Hill saturation), `sigma`, `tau_g_excl_baseline`, and
-`knot_values`.
+Accepted names are the fields of Meridian's `PriorDistribution`; see
+[`prior_fields()`](https://roeh-marketing.github.io/meridianR/reference/prior_fields.md)
+for the full list with descriptions and defaults.
 
 ## See also
 

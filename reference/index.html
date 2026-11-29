@@ -19,6 +19,7 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/analysis.html">Analyzing a fitted model</a></li>
+    <li><a class="dropdown-item" href="../articles/choosing-priors.html">Choosing priors</a></li>
     <li><a class="dropdown-item" href="../articles/getting-started.html">Getting started with meridianR</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -159,6 +160,20 @@
 
         </dt>
         <dd>Prior distribution constructors</dd>
+
+        <dt>
+
+          <code><a href="as_tfd.html">as_tfd()</a></code>
+
+        </dt>
+        <dd>Convert a prior to a TensorFlow-Probability distribution</dd>
+
+        <dt>
+
+          <code><a href="prior_fields.html">prior_fields()</a></code>
+
+        </dt>
+        <dd>Meridian's prior fields and their defaults</dd>
       </dl></div><div class="section level2">
       <h2 id="fitting-serialization">Fitting &amp; serialization<a class="anchor" aria-label="anchor" href="#fitting-serialization"></a></h2>
 
@@ -215,6 +230,55 @@
 
       <dl><dt>
 
+          <code><a href="prior_density.html">prior_density()</a></code>
+
+        </dt>
+        <dd>Prior densities</dd>
+
+        <dt>
+
+          <code><a href="plot_prior_density.html">plot_prior_density()</a></code>
+
+        </dt>
+        <dd>Plot prior densities</dd>
+
+        <dt>
+
+          <code><a href="adstock_weights.html">adstock_weights()</a></code>
+
+        </dt>
+        <dd>Adstock decay weights</dd>
+
+        <dt>
+
+          <code><a href="hill_saturation.html">hill_saturation()</a></code>
+
+        </dt>
+        <dd>Hill saturation</dd>
+
+        <dt>
+
+          <code><a href="implied_adstock.html">implied_adstock()</a></code> <code><a href="implied_adstock.html">implied_hill()</a></code>
+
+        </dt>
+        <dd>Prior-implied adstock and Hill curves</dd>
+
+        <dt>
+
+          <code><a href="plot_implied_adstock.html">plot_implied_adstock()</a></code> <code><a href="plot_implied_adstock.html">plot_implied_hill()</a></code>
+
+        </dt>
+        <dd>Plot prior-implied adstock and Hill curves</dd>
+
+        <dt>
+
+          <code><a href="roi_prior_from_contribution.html">roi_prior_from_contribution()</a></code>
+
+        </dt>
+        <dd>ROI prior implied by a total media contribution prior</dd>
+
+        <dt>
+
           <code><a href="prior_table.html">prior_table()</a></code>
 
         </dt>
@@ -222,10 +286,10 @@
 
         <dt>
 
-          <code><a href="model_draws.html">model_draws()</a></code>
+          <code><a href="prior_metrics.html">prior_metrics()</a></code>
 
         </dt>
-        <dd>Extract tidy draws from a Meridian model</dd>
+        <dd>Prior-implied ROI and contribution by channel</dd>
 
         <dt>
 
@@ -243,6 +307,13 @@
 
         <dt>
 
+          <code><a href="model_draws.html">model_draws()</a></code>
+
+        </dt>
+        <dd>Extract tidy draws from a Meridian model</dd>
+
+        <dt>
+
           <code><a href="plot_prior_posterior.html">plot_prior_posterior()</a></code>
 
         </dt>
@@ -253,7 +324,51 @@
           <code><a href="run_prior_workbench.html">run_prior_workbench()</a></code>
 
         </dt>
-        <dd>Launch the prior exploration workbench</dd>
+        <dd>Launch the prior workbench</dd>
+      </dl></div><div class="section level2">
+      <h2 id="configurations">Configurations<a class="anchor" aria-label="anchor" href="#configurations"></a></h2>
+
+      <div class="section-desc"><p>Record prior scenarios, save them, and generate reproducible code.</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="meridian_config.html">meridian_config()</a></code>
+
+        </dt>
+        <dd>Model configurations</dd>
+
+        <dt>
+
+          <code><a href="config_scenario.html">config_scenario()</a></code>
+
+        </dt>
+        <dd>Prior scenarios for a model configuration</dd>
+
+        <dt>
+
+          <code><a href="write_config.html">write_config()</a></code> <code><a href="write_config.html">read_config()</a></code>
+
+        </dt>
+        <dd>Save and load model configurations</dd>
+
+        <dt>
+
+          <code><a href="config_code.html">config_code()</a></code>
+
+        </dt>
+        <dd>Generate R code from a model configuration</dd>
+
+        <dt>
+
+          <code><a href="config_model.html">config_model()</a></code>
+
+        </dt>
+        <dd>Build a model from a configuration</dd>
       </dl></div><div class="section level2">
       <h2 id="analysis">Analysis<a class="anchor" aria-label="anchor" href="#analysis"></a></h2>
 

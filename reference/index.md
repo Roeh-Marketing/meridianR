@@ -54,6 +54,10 @@ Assemble Meridian input data from R data frames.
   [`prior_beta()`](https://roeh-marketing.github.io/meridianR/reference/prior_constructors.md)
   [`prior_deterministic()`](https://roeh-marketing.github.io/meridianR/reference/prior_constructors.md)
   : Prior distribution constructors
+- [`as_tfd()`](https://roeh-marketing.github.io/meridianR/reference/as_tfd.md)
+  : Convert a prior to a TensorFlow-Probability distribution
+- [`prior_fields()`](https://roeh-marketing.github.io/meridianR/reference/prior_fields.md)
+  : Meridian's prior fields and their defaults
 
 ## Fitting & serialization
 
@@ -74,18 +78,52 @@ Assemble Meridian input data from R data frames.
 
 Inspect priors and check what they imply before fitting.
 
+- [`prior_density()`](https://roeh-marketing.github.io/meridianR/reference/prior_density.md)
+  : Prior densities
+- [`plot_prior_density()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_density.md)
+  : Plot prior densities
+- [`adstock_weights()`](https://roeh-marketing.github.io/meridianR/reference/adstock_weights.md)
+  : Adstock decay weights
+- [`hill_saturation()`](https://roeh-marketing.github.io/meridianR/reference/hill_saturation.md)
+  : Hill saturation
+- [`implied_adstock()`](https://roeh-marketing.github.io/meridianR/reference/implied_adstock.md)
+  [`implied_hill()`](https://roeh-marketing.github.io/meridianR/reference/implied_adstock.md)
+  : Prior-implied adstock and Hill curves
+- [`plot_implied_adstock()`](https://roeh-marketing.github.io/meridianR/reference/plot_implied_adstock.md)
+  [`plot_implied_hill()`](https://roeh-marketing.github.io/meridianR/reference/plot_implied_adstock.md)
+  : Plot prior-implied adstock and Hill curves
+- [`roi_prior_from_contribution()`](https://roeh-marketing.github.io/meridianR/reference/roi_prior_from_contribution.md)
+  : ROI prior implied by a total media contribution prior
 - [`prior_table()`](https://roeh-marketing.github.io/meridianR/reference/prior_table.md)
   : Inspect a Meridian prior or model's effective priors
-- [`model_draws()`](https://roeh-marketing.github.io/meridianR/reference/model_draws.md)
-  : Extract tidy draws from a Meridian model
+- [`prior_metrics()`](https://roeh-marketing.github.io/meridianR/reference/prior_metrics.md)
+  : Prior-implied ROI and contribution by channel
 - [`prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/prior_predictive.md)
   : Calculate the outcome-level prior distribution
 - [`plot_prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_predictive.md)
   : Plot the outcome-level prior predictive check
+- [`model_draws()`](https://roeh-marketing.github.io/meridianR/reference/model_draws.md)
+  : Extract tidy draws from a Meridian model
 - [`plot_prior_posterior()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_posterior.md)
   : Plot prior and posterior draws for model parameters
 - [`run_prior_workbench()`](https://roeh-marketing.github.io/meridianR/reference/run_prior_workbench.md)
-  : Launch the prior exploration workbench
+  : Launch the prior workbench
+
+## Configurations
+
+Record prior scenarios, save them, and generate reproducible code.
+
+- [`meridian_config()`](https://roeh-marketing.github.io/meridianR/reference/meridian_config.md)
+  : Model configurations
+- [`config_scenario()`](https://roeh-marketing.github.io/meridianR/reference/config_scenario.md)
+  : Prior scenarios for a model configuration
+- [`write_config()`](https://roeh-marketing.github.io/meridianR/reference/write_config.md)
+  [`read_config()`](https://roeh-marketing.github.io/meridianR/reference/write_config.md)
+  : Save and load model configurations
+- [`config_code()`](https://roeh-marketing.github.io/meridianR/reference/config_code.md)
+  : Generate R code from a model configuration
+- [`config_model()`](https://roeh-marketing.github.io/meridianR/reference/config_model.md)
+  : Build a model from a configuration
 
 ## Analysis
 

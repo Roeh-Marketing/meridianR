@@ -80,27 +80,64 @@ for the full walkthrough, and `scripts/learn_meridianR.R` in the source
 repository for a guided tour of every prior (including adstock) with
 prior-vs-posterior experiments.
 
-Inspect configured or model-expanded priors with
-[`prior_table()`](https://roeh-marketing.github.io/meridianR/reference/prior_table.md),
-extract tidy prior/posterior draws with
-[`model_draws()`](https://roeh-marketing.github.io/meridianR/reference/model_draws.md),
-and compare distributions with
-[`plot_prior_posterior()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_posterior.md).
-For an outcome-level check before fitting, use
-[`prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/prior_predictive.md)
-and
-[`plot_prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_predictive.md)
-to see the KPI implied by the prior draws beside the observed KPI. This
-interval reflects uncertainty in the expected outcome, without
-observation-level likelihood noise.
+## Exploring priors before fitting
 
-To explore a model interactively, launch the optional Shiny workbench
-with
-[`run_prior_workbench()`](https://roeh-marketing.github.io/meridianR/reference/run_prior_workbench.md).
-It starts with the simulated `sales` data (or accepts your own
-long-format data frame), lets you map the panel columns and set a
-contribution prior, then shows expanded priors, the outcome-level prior
-check, and reproducible R code. Install `shiny` first if needed.
+The `prior_*()` constructors return plain R objects, so priors can be
+studied without starting Python:
+
+``` r
+
+prior_fields()                                       # every prior, its role and default
+plot_prior_density(list(contribution_m = prior_beta(c(TV = 3, Search = 2), c(20, 30))))
+plot_implied_adstock(prior_beta(1, 3), max_lag = 8)  # carryover the alpha prior allows
+plot_implied_hill(prior_truncated_normal(0.8, 0.8, 0.1, 10))
+roi_prior_from_contribution(sales$conversions, sales[c("tv_spend", "search_spend")])
+```
+
+With a model, `prior_table(mmm, compare = TRUE)` shows the priors
+Meridian will actually sample and flags those it changed, such as the
+ROI prior it replaces for a non-revenue KPI. After
+[`sample_prior()`](https://roeh-marketing.github.io/meridianR/reference/sample_prior.md)
+(seconds, no MCMC),
+[`prior_metrics()`](https://roeh-marketing.github.io/meridianR/reference/prior_metrics.md)
+gives prior ROI and share of KPI by channel, and
+[`prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/prior_predictive.md)
+/
+[`plot_prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_predictive.md)
+compare the prior expected KPI with the observed KPI. That interval
+reflects uncertainty in the expected outcome, without observation-level
+likelihood noise. After fitting,
+[`model_draws()`](https://roeh-marketing.github.io/meridianR/reference/model_draws.md)
+and
+[`plot_prior_posterior()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_posterior.md)
+show how far the data moved each prior.
+
+To review several prior scenarios and keep them reproducible, record
+them in a
+[`meridian_config()`](https://roeh-marketing.github.io/meridianR/reference/meridian_config.md),
+save it with
+[`write_config()`](https://roeh-marketing.github.io/meridianR/reference/write_config.md),
+and generate a script with
+[`config_code()`](https://roeh-marketing.github.io/meridianR/reference/config_code.md).
+
+To explore priors interactively, launch the optional Shiny workbench (it
+needs `shiny` and `bslib`):
+
+``` r
+
+cfg <- run_prior_workbench(learn = TRUE)
+```
+
+It maps your data (or the simulated `sales` data), edits the model
+options and paid-media priors, draws the curves they allow, runs the
+prior checks, and compares saved scenarios, all without MCMC. Learn mode
+explains each step and, with `sales`, marks the values used to simulate
+the data. **Done** returns a
+[`meridian_config()`](https://roeh-marketing.github.io/meridianR/reference/meridian_config.md),
+so `config_code(cfg)` gives the script and
+`run_prior_workbench(config = cfg)` reopens it. See
+[`vignette("choosing-priors")`](https://roeh-marketing.github.io/meridianR/articles/choosing-priors.md)
+for the same workflow in code.
 
 ## Using meridianR with coding assistants
 

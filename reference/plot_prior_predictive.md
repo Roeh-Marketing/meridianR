@@ -20,7 +20,10 @@ plot_prior_predictive(
 
 - model:
 
-  A `meridian_model` with prior draws already sampled.
+  A `meridian_model` with prior draws already sampled, or the tibble
+  returned by
+  [`prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/prior_predictive.md)
+  (which can be computed once and plotted without Python).
 
 - confidence_level:
 
@@ -29,7 +32,8 @@ plot_prior_predictive(
 - aggregate_geos, aggregate_times:
 
   Passed to
-  [`prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/prior_predictive.md).
+  [`prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/prior_predictive.md)
+  when `model` is a model; ignored for a tibble.
 
 ## Value
 

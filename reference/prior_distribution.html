@@ -27,6 +27,7 @@ default. The most commonly customized priors are the ROI priors roi_m
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/analysis.html">Analyzing a fitted model</a></li>
+    <li><a class="dropdown-item" href="../articles/choosing-priors.html">Choosing priors</a></li>
     <li><a class="dropdown-item" href="../articles/getting-started.html">Getting started with meridianR</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -69,7 +70,9 @@ default. The most commonly customized priors are the ROI priors <code>roi_m</cod
 
 
 <dl><dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Named priors, e.g. <code>roi_m = prior_lognormal(0.2, 0.9)</code>.</p></dd>
+<dd><p>Named priors, e.g. <code>roi_m = prior_lognormal(0.2, 0.9)</code>. Each value
+is a <code>meridian_dist</code> from a <code>prior_*()</code> constructor, or a Python
+TensorFlow-Probability distribution.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -78,10 +81,8 @@ default. The most commonly customized priors are the ROI priors <code>roi_m</cod
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Accepted names are the fields of Meridian's <code>PriorDistribution</code>, including:
-<code>roi_m</code>, <code>roi_rf</code>, <code>mroi_m</code>, <code>mroi_rf</code>, <code>contribution_m</code>, <code>contribution_rf</code>,
-<code>beta_m</code>, <code>beta_rf</code>, <code>alpha_m</code> (adstock), <code>ec_m</code>, <code>slope_m</code> (Hill saturation),
-<code>sigma</code>, <code>tau_g_excl_baseline</code>, and <code>knot_values</code>.</p>
+    <p>Accepted names are the fields of Meridian's <code>PriorDistribution</code>; see
+<code><a href="prior_fields.html">prior_fields()</a></code> for the full list with descriptions and defaults.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

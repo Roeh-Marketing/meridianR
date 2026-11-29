@@ -21,6 +21,7 @@ vector-valued and channel-specific parameter values remain intact."><meta proper
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/analysis.html">Analyzing a fitted model</a></li>
+    <li><a class="dropdown-item" href="../articles/choosing-priors.html">Choosing priors</a></li>
     <li><a class="dropdown-item" href="../articles/getting-started.html">Getting started with meridianR</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -52,7 +53,7 @@ vector-valued and channel-specific parameter values remain intact.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">prior_table</span><span class="op">(</span><span class="va">x</span>, fields <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">prior_table</span><span class="op">(</span><span class="va">x</span>, fields <span class="op">=</span> <span class="cn">NULL</span>, compare <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -68,20 +69,40 @@ vector-valued and channel-specific parameter values remain intact.</p>
 <dd><p>Optional prior field names to include. By default all fields
 are returned.</p></dd>
 
+
+<dt id="arg-compare">compare<a class="anchor" aria-label="anchor" href="#arg-compare"></a></dt>
+<dd><p>For a model only: add the configured prior
+(<code>configured_distribution</code>, <code>configured_parameters</code>), whether Meridian
+changed it (<code>changed</code>), and a short explanation (<code>note</code>).</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A tibble with <code>parameter</code>, <code>distribution</code>, and <code>parameters</code> columns.</p>
+    <p>A tibble with <code>parameter</code>, <code>distribution</code>, and <code>parameters</code> columns,
+plus the comparison columns when <code>compare = TRUE</code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>For a model, the table shows Meridian's broadcast priors: the priors the
+model will actually sample from, after Meridian expands them to one per
+channel, geo or knot and applies data-dependent rules. Two rules change the
+prior itself:</p><ul><li><p>For a non-revenue KPI without <code>revenue_per_kpi</code>, when every paid channel
+uses the default ROI prior, <code>roi_m</code> (and <code>roi_rf</code>) is replaced by a prior
+derived from total media contribution; see <code><a href="roi_prior_from_contribution.html">roi_prior_from_contribution()</a></code>.</p></li>
+<li><p>For a national model, the geo-level priors (<code>tau_g_excl_baseline</code>,
+<code>eta_*</code>, <code>xi_*</code>) are fixed at zero.</p></li>
+</ul><p>Use <code>compare = TRUE</code> to see the configured prior next to the effective one.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="prior_distribution.html">prior_distribution()</a></code>, <code><a href="model_draws.html">model_draws()</a></code></p></div>
+    <div class="dont-index"><p><code><a href="prior_distribution.html">prior_distribution()</a></code>, <code><a href="model_draws.html">model_draws()</a></code>, <code><a href="prior_fields.html">prior_fields()</a></code></p></div>
     </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
 <span class="r-in"><span><span class="fu">prior_table</span><span class="op">(</span><span class="fu"><a href="prior_distribution.html">prior_distribution</a></span><span class="op">(</span>roi_m <span class="op">=</span> <span class="fu"><a href="prior_constructors.html">prior_lognormal</a></span><span class="op">(</span><span class="fl">0.2</span>, <span class="fl">0.9</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">prior_table</span><span class="op">(</span><span class="va">mmm</span>, fields <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"roi_m"</span>, <span class="st">"alpha_m"</span><span class="op">)</span>, compare <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

@@ -28,8 +28,83 @@ Initial development release (data and modeling core).
 
 - Added
   [`run_prior_workbench()`](https://roeh-marketing.github.io/meridianR/reference/run_prior_workbench.md),
-  an optional local Shiny app for data mapping, contribution-prior
-  exploration, prior outcome checks, and R code export.
+  an optional local Shiny app (bslib) for exploring priors before
+  fitting. It has tabs for data mapping with a channel table, model
+  options, per-field prior editors with live densities and notes on
+  Meridian’s replacements, prior-implied adstock and Hill curves, prior
+  checks
+  ([`prior_metrics()`](https://roeh-marketing.github.io/meridianR/reference/prior_metrics.md),
+  [`plot_prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_predictive.md),
+  `prior_table(compare = TRUE)`), saved and compared scenarios, and
+  generated code. It returns a
+  [`meridian_config()`](https://roeh-marketing.github.io/meridianR/reference/meridian_config.md)
+  and can reopen one with `config =`. Learn mode explains each tab and
+  marks the simulation truth for `sales`.
+
+- New vignette,
+  [`vignette("choosing-priors")`](https://roeh-marketing.github.io/meridianR/articles/choosing-priors.md),
+  and `scripts/learn_meridianR.R` now uses the exported prior helpers
+  and
+  [`prior_metrics()`](https://roeh-marketing.github.io/meridianR/reference/prior_metrics.md).
+
+- [`plot_prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_predictive.md)
+  also accepts the output of
+  [`prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/prior_predictive.md),
+  so the check can be computed once and plotted without Python.
+
+- **Breaking:** the `prior_*()` constructors now return a pure-R
+  `meridian_dist` object instead of a Python distribution. Priors print,
+  plot, and save without Python;
+  [`prior_distribution()`](https://roeh-marketing.github.io/meridianR/reference/prior_distribution.md)
+  converts them, and the new
+  [`as_tfd()`](https://roeh-marketing.github.io/meridianR/reference/as_tfd.md)
+  returns the Python distribution for code that needs it.
+
+- New pure-R prior tools:
+  [`prior_fields()`](https://roeh-marketing.github.io/meridianR/reference/prior_fields.md)
+  (all 36 Meridian prior fields with their defaults),
+  [`prior_density()`](https://roeh-marketing.github.io/meridianR/reference/prior_density.md)
+  and
+  [`plot_prior_density()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_density.md),
+  [`adstock_weights()`](https://roeh-marketing.github.io/meridianR/reference/adstock_weights.md)
+  and
+  [`hill_saturation()`](https://roeh-marketing.github.io/meridianR/reference/hill_saturation.md)
+  (Meridian’s formulas),
+  [`implied_adstock()`](https://roeh-marketing.github.io/meridianR/reference/implied_adstock.md)
+  /
+  [`implied_hill()`](https://roeh-marketing.github.io/meridianR/reference/implied_adstock.md)
+  with
+  [`plot_implied_adstock()`](https://roeh-marketing.github.io/meridianR/reference/plot_implied_adstock.md)
+  /
+  [`plot_implied_hill()`](https://roeh-marketing.github.io/meridianR/reference/plot_implied_adstock.md)
+  for prior-implied curves, and
+  [`roi_prior_from_contribution()`](https://roeh-marketing.github.io/meridianR/reference/roi_prior_from_contribution.md),
+  which reproduces the ROI prior Meridian uses for a non-revenue KPI
+  without `revenue_per_kpi`.
+
+- `prior_table(model, compare = TRUE)` shows the configured prior next
+  to the effective one and explains what Meridian changed.
+
+- [`prior_metrics()`](https://roeh-marketing.github.io/meridianR/reference/prior_metrics.md)
+  gives prior ROI and share of KPI by channel from prior draws alone, on
+  every supported Meridian release.
+
+- New model configurations:
+  [`meridian_config()`](https://roeh-marketing.github.io/meridianR/reference/meridian_config.md)
+  and
+  [`config_scenario()`](https://roeh-marketing.github.io/meridianR/reference/config_scenario.md)
+  record the column mapping, prior scenarios and settings;
+  [`write_config()`](https://roeh-marketing.github.io/meridianR/reference/write_config.md)
+  /
+  [`read_config()`](https://roeh-marketing.github.io/meridianR/reference/write_config.md)
+  save them as JSON or YAML;
+  [`config_code()`](https://roeh-marketing.github.io/meridianR/reference/config_code.md)
+  writes a reproducible script;
+  [`config_model()`](https://roeh-marketing.github.io/meridianR/reference/config_model.md)
+  builds the model.
+
+- `%||%` is now imported from rlang, so meridianR no longer needs R 4.4
+  for it.
 
 - meridianR now bundles an Agent Skill, `meridianr`, in `inst/skills/`.
   It covers setup, data input, priors, effective-prior inspection,

@@ -23,6 +23,7 @@ prior parameter draws and excludes observation-level likelihood noise."><meta pr
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/analysis.html">Analyzing a fitted model</a></li>
+    <li><a class="dropdown-item" href="../articles/choosing-priors.html">Choosing priors</a></li>
     <li><a class="dropdown-item" href="../articles/getting-started.html">Getting started with meridianR</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -68,7 +69,9 @@ prior parameter draws and excludes observation-level likelihood noise.</p>
 
 
 <dl><dt id="arg-model">model<a class="anchor" aria-label="anchor" href="#arg-model"></a></dt>
-<dd><p>A <code>meridian_model</code> with prior draws already sampled.</p></dd>
+<dd><p>A <code>meridian_model</code> with prior draws already sampled, or the
+tibble returned by <code><a href="prior_predictive.html">prior_predictive()</a></code> (which can be computed once and
+plotted without Python).</p></dd>
 
 
 <dt id="arg-confidence-level">confidence_level<a class="anchor" aria-label="anchor" href="#arg-confidence-level"></a></dt>
@@ -76,7 +79,8 @@ prior parameter draws and excludes observation-level likelihood noise.</p>
 
 
 <dt id="arg-aggregate-geos-aggregate-times">aggregate_geos, aggregate_times<a class="anchor" aria-label="anchor" href="#arg-aggregate-geos-aggregate-times"></a></dt>
-<dd><p>Passed to <code><a href="prior_predictive.html">prior_predictive()</a></code>.</p></dd>
+<dd><p>Passed to <code><a href="prior_predictive.html">prior_predictive()</a></code> when
+<code>model</code> is a model; ignored for a tibble.</p></dd>
 
 </dl></div>
     <div class="section level2">
