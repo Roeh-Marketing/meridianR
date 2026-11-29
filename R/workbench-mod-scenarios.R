@@ -264,8 +264,8 @@
     labs(
       x = if (identical(metric, "roi")) "Prior ROI" else "Prior share of KPI (%)",
       y = NULL,
-      subtitle = paste0("Median and ", round(100 * results[[1]]$result$check$confidence_level), "% prior interval",
-                        if (!is.null(truth) && identical(metric, "pct_of_contribution")) "; dashed = simulation" else "")
+      subtitle = paste0("Median, ", round(100 * results[[1]]$result$check$confidence_level), "% interval",
+                        if (!is.null(truth) && identical(metric, "pct_of_contribution")) "; dashed: simulation" else "")
     ) +
     theme_meridian()
 }
