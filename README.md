@@ -124,6 +124,13 @@ with `sales`, marks the values used to simulate the data. **Done** returns a
 `run_prior_workbench(config = cfg)` reopens it. See `vignette("choosing-priors")`
 for the same workflow in code.
 
+For a full-funnel (two-stage) model, where a mediator such as branded search
+carries part of upper-funnel media's effect, start it with
+`run_prior_workbench(funnel = TRUE)`. Each stage gets its own priors, Stage 2 adds
+the mediator's carryover and effect, and the prior check splits each channel's
+prior ROI into the part through the mediator and the rest. **Done** returns a
+`funnel_config()`.
+
 ## Using meridianR with coding assistants
 
 meridianR ships an [Agent Skill](https://agentskills.io) named `meridianr`. It

@@ -3,8 +3,10 @@
 # previews.
 
 .wb_data_source_choices <- function(source) {
-  choices <- c("Simulated sales data (meridianR::sales)" = "sales", "Upload a CSV file" = "upload")
-  if (!identical(source, "package:sales")) {
+  choices <- c("Simulated sales data (meridianR::sales)" = "sales",
+               "Simulated full-funnel data (meridianR::funnel_sales)" = "funnel_sales",
+               "Upload a CSV file" = "upload")
+  if (!source %in% c("package:sales", "package:funnel_sales")) {
     label <- if (startsWith(source %||% "", "file:")) {
       paste0("File: ", basename(sub("^file:", "", source)))
     } else {
@@ -21,13 +23,17 @@
   cols <- names(initial$data)
   num <- .wb_numeric_columns(initial$data)
   source_choices <- .wb_data_source_choices(initial$source)
+  source_selected <- switch(initial$source %||% "",
+    "package:sales" = "sales", "package:funnel_sales" = "funnel_sales", source_choices[[1]])
   shiny::tagList(
     .wb_learn_panel("data"),
+    shiny::conditionalPanel("input.funnel == 'funnel'", ns = ns, .wb_learn_panel("funnel")),
     bslib::layout_columns(
       col_widths = c(4, 8),
+      shiny::div(
       bslib::card(
         bslib::card_header("Data and columns"),
-        shiny::radioButtons(ns("source"), "Data", choices = source_choices, selected = source_choices[[1]]),
+        shiny::radioButtons(ns("source"), "Data", choices = source_choices, selected = source_selected),
         shiny::conditionalPanel(
           "input.source == 'upload'", ns = ns,
           shiny::fileInput(ns("file"), NULL, accept = ".csv", placeholder = "Long format: one row per geo and time")
@@ -54,6 +60,29 @@
         ),
         shiny::selectizeInput(ns("controls"), "Controls (optional)", choices = num,
                               selected = m$controls, multiple = TRUE)
+      ),
+      bslib::card(
+        bslib::card_header("Model"),
+        shiny::radioButtons(
+          ns("funnel"), NULL,
+          choices = c("Single stage" = "single", "Full funnel (two stages)" = "funnel"),
+          selected = if (isTRUE(m$funnel)) "funnel" else "single", inline = TRUE
+        ),
+        shiny::conditionalPanel(
+          "input.funnel == 'funnel'", ns = ns,
+          shiny::p(class = "wb-hint",
+            "Stage 1 models the mediator (such as branded search) from the upper-funnel channels.",
+            "Stage 2 models the KPI from all channels, with the mediator as a linear organic input.",
+            "Full-funnel analysis needs Meridian 2.2 or later."),
+          shiny::selectInput(ns("mediator"), "Mediator column", choices = c("(choose)" = "", num),
+                             selected = m$mediator %||% ""),
+          shiny::checkboxGroupInput(ns("mediator_channels"), "Stage 1 channels (drive the mediator)",
+                                    choices = m$channels$channel, selected = m$mediator_channels, inline = TRUE),
+          shiny::selectizeInput(ns("mediator_controls"), "Stage 1 controls (optional)", choices = num,
+                                selected = m$mediator_controls, multiple = TRUE),
+          shiny::p(class = "wb-hint", "Confounders of the upper-funnel media and the mediator.")
+        )
+      )
       ),
       shiny::tagList(
         bslib::card(
@@ -108,6 +137,7 @@
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
     sales <- get("sales", envir = asNamespace("meridianR"))
+    funnel_sales <- get("funnel_sales", envir = asNamespace("meridianR"))
     current <- shiny::reactiveVal(initial$data)
     source <- shiny::reactiveVal(initial$source)
     rows <- shiny::reactiveVal(.wb_rows_with_ids(initial$mapping$channels))
@@ -150,6 +180,11 @@
       shiny::updateSelectInput(session, "geo", choices = cols, selected = m$geo)
       shiny::updateSelectInput(session, "population", choices = num, selected = m$population)
       shiny::updateSelectizeInput(session, "controls", choices = num, selected = m$controls)
+      shiny::updateRadioButtons(session, "funnel", selected = if (isTRUE(m$funnel)) "funnel" else "single")
+      shiny::updateSelectInput(session, "mediator", choices = c("(choose)" = "", num), selected = m$mediator %||% "")
+      shiny::updateCheckboxGroupInput(session, "mediator_channels", choices = m$channels$channel,
+                                      selected = m$mediator_channels %||% character(), inline = TRUE)
+      shiny::updateSelectizeInput(session, "mediator_controls", choices = num, selected = m$mediator_controls)
       set_rows(m$channels)
     }
     set_data <- function(df, src) {
@@ -162,6 +197,7 @@
     shiny::observeEvent(input$source, {
       switch(input$source,
         sales = set_data(sales, "package:sales"),
+        funnel_sales = set_data(funnel_sales, "package:funnel_sales"),
         initial = set_data(initial$data, initial$source),
         upload = if (!is.null(input$file)) load_file(input$file)
       )
@@ -220,10 +256,21 @@
       data.frame(channel = label, media = media, spend = spend, stringsAsFactors = FALSE)
     })
 
+    # Keep the Stage 1 channel choices in step with the channel table.
+    shiny::observe({
+      labels <- channels()$channel
+      chosen <- shiny::isolate(input$mediator_channels %||% applied()$mediator_channels)
+      shiny::updateCheckboxGroupInput(session, "mediator_channels", choices = labels,
+                                      selected = intersect(chosen, labels), inline = TRUE)
+    })
+
     mapping <- shiny::reactive({
       a <- applied()
       kpi_type <- input$kpi_type %||% a$kpi_type
       rpk <- input$revenue_per_kpi %||% a$revenue_per_kpi %||% ""
+      funnel <- identical(input$funnel %||% (if (isTRUE(a$funnel)) "funnel" else "single"), "funnel")
+      mediator <- input$mediator %||% a$mediator %||% ""
+      labels <- channels()$channel
       list(
         kpi = input$kpi %||% a$kpi,
         kpi_type = kpi_type,
@@ -233,7 +280,11 @@
         population = input$population %||% a$population,
         national = isTRUE(input$national %||% a$national),
         controls = input$controls %||% character(),
-        channels = channels()
+        channels = channels(),
+        funnel = funnel,
+        mediator = if (funnel && nzchar(mediator)) mediator else NULL,
+        mediator_channels = if (funnel) intersect(input$mediator_channels %||% a$mediator_channels, labels) else NULL,
+        mediator_controls = if (funnel) input$mediator_controls %||% character() else NULL
       )
     })
 
@@ -293,8 +344,21 @@
     if (length(bad)) out <- c(out, sprintf("Media and spend columns must be numeric: %s.", paste(bad, collapse = ", ")))
     if (anyDuplicated(ch$spend)) out <- c(out, "Each channel needs its own spend column.")
   }
+  if (isTRUE(m$funnel)) {
+    if (!is_string(m$mediator)) {
+      out <- c(out, "Choose the mediator column for the full-funnel model.")
+    } else if (!is_num(m$mediator)) {
+      out <- c(out, "The mediator column must be numeric.")
+    }
+    if (!length(m$mediator_channels)) out <- c(out, "Choose at least one Stage 1 channel (the channels that drive the mediator).")
+    if (length(m$mediator) && m$mediator %in% m$mediator_controls) {
+      out <- c(out, "The mediator cannot also be a Stage 1 control.")
+    }
+    bad <- setdiff(m$mediator_controls, cols[vapply(cols, is_num, logical(1))])
+    if (length(bad)) out <- c(out, sprintf("Stage 1 controls must be numeric: %s.", paste(bad, collapse = ", ")))
+  }
   roles <- c(m$kpi, if (!isTRUE(m$national)) c(m$geo, m$population), m$time, m$revenue_per_kpi, m$controls,
-             ch$spend, stats::na.omit(ch$media))
+             ch$spend, stats::na.omit(ch$media), m$mediator)
   reused <- unique(roles[duplicated(roles)])
   if (length(reused)) out <- c(out, sprintf("A column is used for more than one role: %s.", paste(reused, collapse = ", ")))
   if (length(out)) return(out)
@@ -308,7 +372,7 @@
     })
   }
   used <- c(m$kpi, m$time, if (!isTRUE(m$national)) c(m$geo, m$population), m$revenue_per_kpi, m$controls,
-            ch$spend, stats::na.omit(ch$media))
+            ch$spend, stats::na.omit(ch$media), m$mediator, m$mediator_controls)
   missing <- used[vapply(used, function(col) anyNA(data[[col]]), logical(1))]
   if (length(missing)) out <- c(out, sprintf("Columns with missing values: %s.", paste(missing, collapse = ", ")))
   out
@@ -317,8 +381,13 @@
 .wb_data_summary <- function(data, m) {
   times <- as.Date(as.character(data[[m$time]]))
   geo_text <- if (isTRUE(m$national)) "national" else paste(length(unique(data[[m$geo]])), "geos")
-  sprintf("%s, %d time periods (%s to %s), %d paid channels.",
-          geo_text, length(unique(times)), format(min(times)), format(max(times)), nrow(m$channels))
+  out <- sprintf("%s, %d time periods (%s to %s), %d paid channels.",
+                 geo_text, length(unique(times)), format(min(times)), format(max(times)), nrow(m$channels))
+  if (isTRUE(m$funnel)) {
+    out <- paste0(out, sprintf(" Full funnel: Stage 1 %s ~ %s; Stage 2 %s ~ all channels + %s.",
+                               m$mediator, paste(m$mediator_channels, collapse = ", "), m$kpi, m$mediator))
+  }
+  out
 }
 
 .wb_plot_kpi <- function(data, m) {

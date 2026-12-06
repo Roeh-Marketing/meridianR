@@ -5,7 +5,13 @@
 .wb_effect_fields <- c(roi = "roi_m", mroi = "mroi_m", contribution = "contribution_m", coefficient = "beta_m")
 .wb_shape_fields <- c("alpha_m", "ec_m", "slope_m")
 .wb_advanced_fields <- c("eta_m", "sigma")
-.wb_prior_fields <- c(unname(.wb_effect_fields), .wb_shape_fields, .wb_advanced_fields)
+# The mediator in Stage 2 of a full-funnel model is organic media: its
+# carryover, and its effect as a contribution or a coefficient.
+.wb_organic_fields <- c("alpha_om", "contribution_om", "beta_om")
+.wb_mediator_fields <- function(organic_type = NULL) {
+  c("alpha_om", if (identical(organic_type, "coefficient")) "beta_om" else "contribution_om")
+}
+.wb_prior_fields <- c(unname(.wb_effect_fields), .wb_shape_fields, .wb_advanced_fields, .wb_organic_fields)
 
 .wb_families <- list(
   positive = c("LogNormal", "HalfNormal", "TruncatedNormal", "Uniform", "Deterministic"),
@@ -298,19 +304,37 @@
   shiny::uiOutput(shiny::NS(id)("notes"))
 }
 
+# The mediator's priors for the guided Mediator step (Stage 2 only).
+.wb_priors_mediator_editors_ui <- function(id, scenario) {
+  ns <- shiny::NS(id)
+  shiny::tagList(
+    .wb_prior_editor_ui(ns("alpha_om"), "alpha_om", scenario$priors$alpha_om),
+    shiny::conditionalPanel("output.organic_type != 'coefficient'", ns = ns,
+                            .wb_prior_editor_ui(ns("contribution_om"), "contribution_om", scenario$priors$contribution_om)),
+    shiny::conditionalPanel("output.organic_type == 'coefficient'", ns = ns,
+                            .wb_prior_editor_ui(ns("beta_om"), "beta_om", scenario$priors$beta_om))
+  )
+}
+
 # Fields shown in each step's density plot.
 .wb_step_fields <- list(
   carryover = "alpha_m",
   saturation = c("ec_m", "slope_m"),
   effect = unname(.wb_effect_fields),
+  mediator = .wb_organic_fields,
   baseline = .wb_advanced_fields
 )
 
 .wb_priors_server <- function(id, channels, prior_type, data, mapping, learn, truth,
-                              initial = list()) {
+                              initial = list(), mediator = shiny::reactive(NULL),
+                              organic_type = shiny::reactive("contribution")) {
   shiny::moduleServer(id, function(input, output, session) {
     output$effect_type <- shiny::renderText(prior_type())
     shiny::outputOptions(output, "effect_type", suspendWhenHidden = FALSE)
+    output$organic_type <- shiny::renderText(organic_type())
+    shiny::outputOptions(output, "organic_type", suspendWhenHidden = FALSE)
+    # Mediator priors count only in a stage with the mediator as organic media.
+    mediator_fields <- shiny::reactive(if (!is.null(mediator())) .wb_mediator_fields(organic_type()) else character())
 
     # Meridian's replacement for the default ROI prior (non-revenue KPI
     # without revenue per KPI).
@@ -336,13 +360,13 @@
 
     active_fields <- shiny::reactive({
       custom_adv <- .wb_advanced_fields[vapply(.wb_advanced_fields, function(f) !is.null(editors[[f]]$dist()), logical(1))]
-      c(.wb_effect_fields[[prior_type()]], .wb_shape_fields, custom_adv)
+      c(.wb_effect_fields[[prior_type()]], .wb_shape_fields, custom_adv, mediator_fields())
     })
 
     # Priors that differ from Meridian's defaults, for the scenario. Custom
     # priors for inactive effect fields are kept in their editors but left out.
     priors <- shiny::reactive({
-      fields <- c(.wb_effect_fields[[prior_type()]], .wb_shape_fields, .wb_advanced_fields)
+      fields <- c(.wb_effect_fields[[prior_type()]], .wb_shape_fields, .wb_advanced_fields, mediator_fields())
       errors <- unlist(lapply(fields, function(f) {
         e <- editors[[f]]$error()
         if (!is.null(e)) paste0(f, ": ", e)
@@ -379,7 +403,7 @@
         all()[intersect(fields, names(all()))]
       }
       p <- compact(p)
-      shiny::req(length(p))
+      shiny::req(length(p) > 0L)
       if (!is.null(roi_rewrite()) && is.null(editors$roi_m$dist()) && "roi_m" %in% names(p)) {
         names(p)[names(p) == "roi_m"] <- "roi_m (replaced)"
       }
@@ -450,13 +474,22 @@
 .wb_truth_density <- function(truth, priors) {
   if (is.null(truth)) return(NULL)
   cols <- c(alpha_m = "alpha", ec_m = "ec", slope_m = "slope", contribution_m = "pct_of_contribution")
+  med <- attr(truth, "mediator")
+  om <- list(alpha_om = med$alpha, contribution_om = med$share)
+  om <- om[!vapply(om, is.null, logical(1))]
+  om_rows <- lapply(intersect(names(priors), names(om)), function(f) {
+    data.frame(parameter = f, channel = "all", value = om[[f]], stringsAsFactors = FALSE)
+  })
   fields <- intersect(names(priors), names(cols))
-  if (!length(fields)) return(NULL)
-  do.call(rbind, lapply(fields, function(f) {
+  if (!length(fields) && !length(om_rows)) return(NULL)
+  rows <- lapply(fields, function(f) {
     v <- truth[[cols[[f]]]]
     if (identical(f, "contribution_m")) v <- v / 100
     per_channel <- dist_length(priors[[f]]) > 1L
-    data.frame(parameter = f, channel = if (per_channel) truth$channel else "all", value = v,
-               stringsAsFactors = FALSE)
-  }))
+    out <- data.frame(parameter = f, channel = if (per_channel) truth$channel else "all", value = v,
+                      stringsAsFactors = FALSE)
+    out[!is.na(out$value), , drop = FALSE]
+  })
+  out <- do.call(rbind, c(rows, om_rows))
+  if (is.null(out) || !nrow(out)) NULL else out
 }

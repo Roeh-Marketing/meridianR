@@ -8,20 +8,40 @@
   "points can fall outside it even when the priors are sensible. Judge its scale, level and trend."
 )
 
-# Build the scenario's model, sample its prior, and collect the checks.
+# Build the scenario's model, sample its prior, and collect the checks. For a
+# full-funnel configuration both stages are checked, and on Meridian 2.2 or
+# later the prior ROI of each channel is split into its indirect part
+# (through the mediator) and the rest.
 .wb_run_check <- function(data, cfg, scenario = NULL) {
   scenario <- check_scenario_name(cfg, scenario)
   warnings <- character()
+  stage_checks <- function(model) {
+    sample_prior(model, n_draws = cfg$check$n_draws, seed = cfg$check$seed)
+    list(
+      priors = prior_table(model, compare = TRUE),
+      metrics = prior_metrics(model, confidence_level = cfg$check$confidence_level),
+      predictive = prior_predictive(model, aggregate_geos = TRUE),
+      predictive_geo = if (!isTRUE(cfg$data$national)) prior_predictive(model, aggregate_geos = FALSE)
+    )
+  }
   res <- withCallingHandlers(
     {
-      model <- config_model(cfg, data, scenario)
-      sample_prior(model, n_draws = cfg$check$n_draws, seed = cfg$check$seed)
-      list(
-        priors = prior_table(model, compare = TRUE),
-        metrics = prior_metrics(model, confidence_level = cfg$check$confidence_level),
-        predictive = prior_predictive(model, aggregate_geos = TRUE),
-        predictive_geo = if (!isTRUE(cfg$data$national)) prior_predictive(model, aggregate_geos = FALSE)
-      )
+      if (inherits(cfg, "meridian_funnel_config")) {
+        models <- config_model(cfg, data, scenario)
+        out <- list(funnel = TRUE, stages = lapply(models, stage_checks))
+        out$decomposition <- tryCatch(
+          full_funnel_roi(full_funnel_analyzer(models$kpi, stats::setNames(list(models$mediator), cfg$mediator)),
+                          confidence_level = cfg$check$confidence_level, use_posterior = FALSE),
+          error = function(e) {
+            msg <- cli::ansi_strip(conditionMessage(e))
+            if (inherits(e$parent, "condition")) msg <- paste(msg, cli::ansi_strip(conditionMessage(e$parent)))
+            structure(msg, class = "wb_error")
+          }
+        )
+        out
+      } else {
+        stage_checks(config_model(cfg, data, scenario))
+      }
     },
     warning = function(w) {
       warnings <<- c(warnings, cli::ansi_strip(conditionMessage(w)))
@@ -33,6 +53,15 @@
   res$check <- cfg$check
   res$meridian_version <- tryCatch(as.character(meridian_version()), error = function(e) NA_character_)
   res
+}
+
+# One stage's checks from a result (the result itself for a single stage).
+.wb_stage_result <- function(res, stage = "kpi") {
+  if (!isTRUE(res$funnel)) return(res)
+  out <- res$stages[[stage]]
+  out$check <- res$check
+  out$meridian_version <- res$meridian_version
+  out
 }
 
 .wb_check_ui <- function(id, check) {
@@ -53,6 +82,13 @@
       ),
       shiny::div(
         shiny::uiOutput(ns("status")),
+        shiny::conditionalPanel(
+          "output.funnel_mode",
+          shiny::radioButtons(ns("stage"), NULL, inline = TRUE, selected = "kpi",
+                              choiceNames = c("Stage 2 \u00b7 KPI model", "Stage 1 \u00b7 Mediator model"),
+                              choiceValues = c("kpi", "mediator"))
+        ),
+        shiny::uiOutput(ns("decomposition")),
         shiny::uiOutput(ns("metrics")),
         bslib::navset_card_underline(
           id = ns("view"),
@@ -69,7 +105,7 @@
   )
 }
 
-.wb_check_server <- function(id, data, mapping, source, issues, draft, learn, truth,
+.wb_check_server <- function(id, data, mapping, source, issues, draft, learn,
                              initial = list(n_draws = 500L, seed = NULL, confidence_level = 0.9)) {
   shiny::moduleServer(id, function(input, output, session) {
     cache <- new.env(parent = emptyenv())
@@ -92,7 +128,13 @@
 
     key_for <- function(scenario) {
       m <- mapping()
-      rlang::hash(list(data_hash(), m, .wb_canonical_scenario(scenario, m$channels$channel), settings()))
+      canonical <- if (inherits(scenario, "meridian_funnel_scenario")) {
+        list(.wb_canonical_scenario(scenario$mediator, m$mediator_channels %||% character()),
+             .wb_canonical_scenario(scenario$kpi, m$channels$channel))
+      } else {
+        .wb_canonical_scenario(scenario, m$channels$channel)
+      }
+      rlang::hash(list(data_hash(), m, canonical, settings()))
     }
 
     # Run (or reuse) the prior check for one scenario. Returns
@@ -102,7 +144,7 @@
       key <- key_for(scenario)
       if (!is.null(cache[[key]])) return(cache[[key]])
       args <- .wb_config_args(mapping(), source(), list(check = scenario), "check", settings())
-      cfg <- tryCatch(do.call(meridian_config, args), error = function(e) e)
+      cfg <- tryCatch(do.call(.wb_build_config, args), error = function(e) e)
       if (inherits(cfg, "error")) return(list(error = cli::ansi_strip(conditionMessage(cfg))))
       res <- tryCatch(.wb_run_check(data(), cfg, "check"), error = function(e) e)
       python_started(reticulate::py_available(initialize = FALSE))
@@ -120,7 +162,7 @@
     shiny::observeEvent(input$run, {
       d <- tryCatch(draft(), error = function(e) e)
       if (inherits(d, "error") || is.null(d)) {
-        current(list(error = "The scenario has invalid settings; check the Model and Priors tabs."))
+        current(list(error = "The scenario has invalid settings; check the Priors tab."))
         return()
       }
       current(run(d))
@@ -138,6 +180,25 @@
       shiny::p(class = "wb-hint mt-2", "The first check starts Python and Meridian, which takes 10 to 30 seconds.")
     })
 
+    stage <- shiny::reactive(if (isTRUE(mapping()$funnel)) input$stage %||% "kpi" else "kpi")
+    shown <- shiny::reactive({
+      r <- current()$result
+      shiny::req(r)
+      .wb_stage_result(r, stage())
+    })
+    truth <- shiny::reactive({
+      if (!isTRUE(learn())) return(NULL)
+      .wb_truth(.wb_stage_mapping(mapping(), stage()), source())
+    })
+    stage_kpi <- shiny::reactive(.wb_stage_mapping(mapping(), stage())$kpi)
+
+    output$decomposition <- shiny::renderUI({
+      r <- current()$result
+      shiny::req(r, isTRUE(r$funnel))
+      .wb_decomposition_ui(r$decomposition, r$check$confidence_level,
+                           if (isTRUE(learn())) .wb_truth(mapping(), source()) else NULL, source())
+    })
+
     output$status <- shiny::renderUI({
       cur <- current()
       if (is.null(cur)) {
@@ -146,7 +207,7 @@
       }
       if (!is.null(cur$error)) return(shiny::div(class = "alert alert-danger", cur$error))
       r <- cur$result
-      changed <- sum(r$priors$changed)
+      changed <- if (isTRUE(r$funnel)) sum(vapply(r$stages, function(x) sum(x$priors$changed), numeric(1))) else sum(r$priors$changed)
       shiny::div(
         class = if (stale()) "alert alert-warning" else "alert alert-success",
         if (stale()) "The settings changed since this check. Run it again to update. " else NULL,
@@ -156,22 +217,18 @@
     })
 
     output$metrics <- shiny::renderUI({
-      r <- current()$result
-      shiny::req(r)
-      .wb_metric_boxes(r$metrics, mapping()$kpi, if (isTRUE(learn())) truth() else NULL)
+      r <- shown()
+      .wb_metric_boxes(r$metrics, stage_kpi(), truth())
     })
 
     output$predictive <- shiny::renderPlot({
-      r <- current()$result
-      shiny::req(r)
+      r <- shown()
       d <- if (isTRUE(input$by_geo) && !is.null(r$predictive_geo)) r$predictive_geo else r$predictive
       plot_prior_predictive(d, confidence_level = r$check$confidence_level) + labs(title = NULL)
     }, res = 96)
 
     output$priors <- shiny::renderUI({
-      r <- current()$result
-      shiny::req(r)
-      .wb_prior_table_ui(r$priors)
+      .wb_prior_table_ui(shown()$priors)
     })
 
     output$warnings <- shiny::renderUI({
@@ -199,6 +256,7 @@
     r <- roi[[ch]]
     known <- if (!is.null(truth) && ch %in% truth$channel) truth$pct_of_contribution[truth$channel == ch]
     if (!is.null(truth) && identical(ch, "All Channels")) known <- sum(truth$pct_of_contribution)
+    if (length(known) && anyNA(known)) known <- NULL
     bslib::value_box(
       title = if (identical(ch, "All Channels")) "All paid media: share of KPI" else paste0(ch, ": share of KPI"),
       value = paste0(.wb_fmt(s[["median"]]), "%"),
@@ -233,6 +291,43 @@
     shiny::tags$table(
       class = "table table-sm wb-table",
       shiny::tags$thead(shiny::tags$tr(lapply(c("Field", "Effective prior", "", "Note"), shiny::tags$th))),
+      shiny::tags$tbody(rows)
+    )
+  )
+}
+
+# The prior ROI split of a full-funnel check: indirect (through the mediator),
+# remaining and total, per channel.
+.wb_decomposition_ui <- function(dec, level, truth = NULL, source = NULL) {
+  if (inherits(dec, "wb_error")) {
+    return(shiny::div(class = "alert alert-warning",
+      "The prior ROI split needs Meridian's full-funnel analysis (Meridian 2.2 or later); each stage's checks are below. ",
+      shiny::tags$small(unclass(dec))))
+  }
+  if (is.null(dec) || !nrow(dec)) return(NULL)
+  known <- if (identical(source, "package:funnel_sales") && !is.null(truth)) attr(get("funnel_sales", envir = asNamespace("meridianR")), "truth")$effects
+  rows <- lapply(unique(dec$channel), function(ch) {
+    d <- dec[dec$channel == ch, ]
+    cell <- function(k) {
+      x <- d[d$effect == k, ]
+      shiny::tags$td(sprintf("%s (%s to %s)", .wb_fmt(x$mean), .wb_fmt(x$ci_lo), .wb_fmt(x$ci_hi)))
+    }
+    tr <- if (!is.null(known) && ch %in% known$channel) known[known$channel == ch, ]
+    shiny::tags$tr(
+      shiny::tags$td(shiny::strong(ch)), cell("indirect"), cell("remaining"), cell("total"),
+      if (!is.null(known)) shiny::tags$td(class = "wb-truth", if (!is.null(tr)) sprintf("%s / %s / %s",
+        .wb_fmt(tr$roi_indirect), .wb_fmt(tr$roi_direct), .wb_fmt(tr$roi_total)))
+    )
+  })
+  bslib::card(
+    bslib::card_header("Prior ROI split through the mediator"),
+    shiny::p(class = "wb-hint", sprintf(
+      "Mean and %d%% interval of prior ROI per channel: indirect is the part that runs through the mediator (Stage 1 effect on the mediator times Stage 2's effect of the mediator), remaining is Stage 2's own estimate. No MCMC.",
+      round(100 * level))),
+    shiny::tags$table(
+      class = "table table-sm wb-table",
+      shiny::tags$thead(shiny::tags$tr(lapply(c("Channel", "Indirect", "Remaining", "Total",
+                                                if (!is.null(known)) "Simulation"), shiny::tags$th))),
       shiny::tags$tbody(rows)
     )
   )

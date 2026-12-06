@@ -44,6 +44,18 @@ Initial development release (data and modeling core).
   scenarios accept `saturation_spec`, `organic_media_prior_type` and
   `population_scaled_controls`. Configuration files are now schema version 2;
   version 1 files still read.
+* `run_prior_workbench()` has a full-funnel mode (`funnel = TRUE`, a
+  `funnel_config()`, or "Full funnel" on the Data tab). The Data tab picks the
+  mediator, the Stage 1 channels and controls; the Priors tab has a stage
+  switch, each stage keeps its own options and priors, and Stage 2 adds a
+  Mediator step with the mediator's carryover and effect priors and the
+  compounded carryover of the indirect path. The prior check runs both stages
+  and splits each channel's prior ROI into indirect and remaining parts;
+  Compare shows either stage and the compounded carryover. Done returns a
+  `funnel_config()`. Learn mode marks the simulation truth for `funnel_sales`.
+* `full_funnel_roi()` and `full_funnel_incremental()` gain
+  `use_posterior = FALSE`, for the decomposition implied by prior draws
+  before any MCMC.
 * New `implied_funnel_adstock()` and `plot_implied_funnel_adstock()` show the
   compounded carryover of the indirect path (Stage 1 `alpha_m` convolved with
   Stage 2 `alpha_om`) from priors, without Python.

@@ -5,7 +5,7 @@
 .wb_spec_defaults <- list(
   max_lag = 8L, adstock_decay_spec = "geometric", hill_before_adstock = FALSE,
   media_prior_type = "roi", knots = NULL, media_effects_dist = "log_normal",
-  unique_sigma_for_each_geo = FALSE, enable_aks = FALSE
+  unique_sigma_for_each_geo = FALSE, enable_aks = FALSE, organic_media_prior_type = "contribution"
 )
 
 .wb_prior_type_choices <- c(
@@ -53,6 +53,24 @@
     shiny::radioButtons(ns("media_prior_type"), NULL, choices = .wb_prior_type_choices,
                         selected = spec$media_prior_type %||% "roi"),
     .wb_hint("Only one effect-size prior is active for paid media; its card is below.")
+  )
+}
+
+.wb_model_mediator_ui <- function(id, spec) {
+  ns <- shiny::NS(id)
+  bslib::card(
+    bslib::card_header("The mediator in the KPI model"),
+    .wb_hint(
+      "Stage 2 treats the mediator as organic media with a linear effect (no saturation), which",
+      "Meridian's full-funnel analysis needs. Its carryover and effect size are set here; the indirect",
+      "effect of a Stage 1 channel is its extra mediator volume carried through this effect."
+    ),
+    shiny::radioButtons(
+      ns("organic_media_prior_type"), "Mediator effect prior",
+      choices = c("Contribution: share of the KPI the mediator drives (default)" = "contribution",
+                  "Coefficient: the raw organic-media coefficient" = "coefficient"),
+      selected = spec$organic_media_prior_type %||% "contribution"
+    )
   )
 }
 
@@ -159,6 +177,8 @@
       dist <- value("media_effects_dist")
       if (dist != "log_normal") out$media_effects_dist <- dist
       if (isTRUE(value("unique_sigma_for_each_geo"))) out$unique_sigma_for_each_geo <- TRUE
+      organic <- value("organic_media_prior_type")
+      if (organic != "contribution") out$organic_media_prior_type <- organic
       normalize_spec(out)
     })
 
@@ -177,6 +197,8 @@
       shiny::updateCheckboxInput(session, "enable_aks", value = isTRUE(spec$enable_aks))
       shiny::updateSelectInput(session, "media_effects_dist", selected = spec$media_effects_dist %||% "log_normal")
       shiny::updateCheckboxInput(session, "unique_sigma_for_each_geo", value = isTRUE(spec$unique_sigma_for_each_geo))
+      shiny::updateRadioButtons(session, "organic_media_prior_type",
+                                selected = spec$organic_media_prior_type %||% "contribution")
     }
 
     list(

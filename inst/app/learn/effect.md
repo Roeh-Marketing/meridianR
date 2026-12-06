@@ -5,3 +5,5 @@
 - A contribution prior is often the easiest to reason about: "TV drives 10 to 15% of conversions" becomes a Beta prior with mean a / (a + b).
 
 Dotted lines mark the shares used to simulate `sales`: 11.6% for TV and 5.8% for Search.
+
+In Stage 1 of a full-funnel model the KPI is the mediator (for example branded searches), so ROI there means mediator units per unit of spend and Meridian replaces its default ROI prior the same way.

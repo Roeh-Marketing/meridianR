@@ -22,20 +22,36 @@
 #' The prior checks start Python and Meridian the first time they run, which
 #' takes 10 to 30 seconds. Everything else in the app is pure R.
 #'
+#' **Full-funnel mode.** Choose "Full funnel" on the Data tab (or pass
+#' `funnel = TRUE`, or a [funnel_config()]) to set up Meridian's two-stage
+#' model: Stage 1 models a mediator such as branded search from the
+#' upper-funnel channels, and Stage 2 models the KPI from all channels with the
+#' mediator as linear organic media. The Priors tab then has a stage switch,
+#' each stage keeps its own options and priors, and Stage 2 adds a Mediator
+#' step for the mediator's carryover and effect, with the compounded carryover
+#' of the indirect path. The prior check runs both stages and, on Meridian 2.2
+#' or later, splits each channel's prior ROI into the part through the mediator
+#' and the rest. Done returns a [funnel_config()].
+#'
 #' @param data A data frame in geo-time long form. Defaults to the simulated
-#'   `sales` data; the app can also load a CSV file.
-#' @param config A [meridian_config()], or the path to one saved with
-#'   [write_config()], to continue from. Its column mapping and scenarios are
-#'   loaded into the app. When `data` is `NULL`, the configuration's
-#'   `"package:"` or `"file:"` data source is used if it can be found.
+#'   `sales` data (or [funnel_sales] in full-funnel mode); the app can also load
+#'   a CSV file.
+#' @param config A [meridian_config()] or [funnel_config()], or the path to one
+#'   saved with [write_config()], to continue from. Its column mapping and
+#'   scenarios are loaded into the app. When `data` is `NULL`, the
+#'   configuration's `"package:"` or `"file:"` data source is used if it can be
+#'   found.
 #' @param learn Start in learn mode?
+#' @param funnel Start in full-funnel mode? Defaults to `TRUE` for a
+#'   [funnel_config()] and otherwise to whether the data has a recognizable
+#'   mediator column (such as `bgqv`).
 #' @param launch.browser Whether to open the app in a browser. Defaults to
 #'   `interactive()`.
 #'
-#' @return A `meridian_config`, or `NULL` if the app closed before the setup
-#'   was valid.
-#' @seealso [meridian_config()], [config_code()], [prior_metrics()],
-#'   [plot_implied_adstock()]
+#' @return A `meridian_config` (or a `meridian_funnel_config` in full-funnel
+#'   mode), or `NULL` if the app closed before the setup was valid.
+#' @seealso [meridian_config()], [funnel_config()], [config_code()],
+#'   [prior_metrics()], [plot_implied_adstock()]
 #' @export
 #'
 #' @examples
@@ -43,21 +59,28 @@
 #' cfg <- run_prior_workbench(learn = TRUE)
 #' write_config(cfg, "mmm-config.yml")
 #' writeLines(config_code(cfg), "mmm.R")
+#'
+#' # Full funnel, on the simulated branded-search data
+#' ff <- run_prior_workbench(funnel = TRUE, learn = TRUE)
 #' }
-run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE,
+run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE, funnel = NULL,
                                 launch.browser = interactive()) {
   rlang::check_installed(c("shiny", "bslib"), version = c("1.8.1", "0.9.0"),
                          reason = "to run the prior workbench.")
   if (is.character(config)) config <- read_config(config)
-  if (!is.null(config) && !inherits(config, "meridian_config")) {
-    cli::cli_abort("{.arg config} must be a {.cls meridian_config} or the path to a saved configuration.")
+  if (!is.null(config) && !inherits(config, c("meridian_config", "meridian_funnel_config"))) {
+    cli::cli_abort("{.arg config} must be a {.cls meridian_config}, a {.cls meridian_funnel_config}, or the path to a saved configuration.")
   }
   if (!is_flag(learn)) cli::cli_abort("{.arg learn} must be TRUE or FALSE.")
+  if (!is.null(funnel) && !is_flag(funnel)) cli::cli_abort("{.arg funnel} must be TRUE, FALSE, or NULL.")
+  if (isTRUE(funnel) && !is.null(config) && !inherits(config, "meridian_funnel_config")) {
+    cli::cli_abort("{.arg config} is a single-stage configuration; leave {.arg funnel} unset or use a {.fn funnel_config}.")
+  }
 
   data_expr <- substitute(data)
   source <- NULL
   if (is.null(data)) {
-    found <- .wb_config_data(config)
+    found <- .wb_config_data(config, funnel = isTRUE(funnel))
     data <- found$data
     source <- found$source
   } else {
@@ -65,16 +88,20 @@ run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE,
     expr <- deparse1(data_expr)
     source <- if (is.symbol(data_expr) || is.call(data_expr)) paste0("object:", expr) else "object:data"
   }
-  app <- .workbench_app(data, source = source, config = config, learn = learn)
+  app <- .workbench_app(data, source = source, config = config, learn = learn, funnel = funnel)
   shiny::runApp(app, launch.browser = launch.browser)
 }
 
-# The data a configuration points to, or the bundled sales data.
-.wb_config_data <- function(config) {
-  sales <- get("sales", envir = asNamespace("meridianR"))
+# The data a configuration points to, or the bundled sales (or funnel_sales)
+# data.
+.wb_config_data <- function(config, funnel = FALSE) {
   src <- if (!is.null(config)) config$data$source
-  if (is.null(src) || identical(src, "package:sales")) {
-    return(list(data = sales, source = "package:sales"))
+  if (is.null(src)) {
+    src <- if (funnel || inherits(config, "meridian_funnel_config")) "package:funnel_sales" else "package:sales"
+  }
+  if (src %in% c("package:sales", "package:funnel_sales")) {
+    name <- sub("^package:", "", src)
+    return(list(data = get(name, envir = asNamespace("meridianR")), source = src))
   }
   kind <- sub(":.*$", "", src)
   value <- sub("^[^:]*:", "", src)
@@ -93,10 +120,10 @@ run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE,
 # reconnect (a page reload) before finishing; a reloaded page starts from the
 # configuration the previous session left.
 .workbench_app <- function(data, source = "package:sales", config = NULL, learn = FALSE,
-                           on_done = NULL, grace = 3) {
+                           funnel = NULL, on_done = NULL, grace = 3) {
   on_done <- on_done %||% function(cfg) shiny::stopApp(cfg)
   life <- new.env(parent = emptyenv())
-  life$initial <- .wb_initial_state(data, source, config)
+  life$initial <- .wb_initial_state(data, source, config, funnel = funnel)
   life$learn <- learn
   life$sessions <- 0L
   life$done <- FALSE
@@ -113,18 +140,22 @@ run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE,
 
 # Starting values for every module: the data, its column mapping, the
 # scenarios and the settings, from `config` when given.
-.wb_initial_state <- function(data, source, config) {
+.wb_initial_state <- function(data, source, config, funnel = NULL) {
   mapping <- .wb_guess_mapping(data)
-  scenarios <- list(baseline = config_scenario())
+  if (!is.null(funnel)) mapping <- .wb_set_funnel(mapping, funnel)
+  scenarios <- list(baseline = .wb_blank_scenario(mapping$funnel))
   selected <- "baseline"
   check <- list(n_draws = 500L, seed = 2025L, confidence_level = 0.9)
   fit <- list(n_chains = 4L, n_adapt = 1000L, n_burnin = 500L, n_keep = 1000L, seed = NULL)
   if (!is.null(config)) {
     from_cfg <- .wb_mapping_from_config(config)
-    used <- c(from_cfg$kpi, from_cfg$time, from_cfg$channels$spend, stats::na.omit(from_cfg$channels$media))
+    used <- c(from_cfg$kpi, from_cfg$time, from_cfg$channels$spend, stats::na.omit(from_cfg$channels$media),
+              from_cfg$mediator)
     if (all(used %in% names(data))) mapping <- from_cfg
-    scenarios <- config$scenarios
-    selected <- config$selected
+    if (isTRUE(mapping$funnel) == inherits(config, "meridian_funnel_config")) {
+      scenarios <- config$scenarios
+      selected <- config$selected
+    }
     check <- utils::modifyList(check, compact(config$check))
     fit <- config$fit
   }
@@ -136,12 +167,54 @@ run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE,
 
 .wb_mapping_from_config <- function(config) {
   d <- config$data
+  funnel <- inherits(config, "meridian_funnel_config")
   list(
     kpi = d$kpi, kpi_type = d$kpi_type, revenue_per_kpi = d$revenue_per_kpi,
     time = d$time, geo = d$geo, population = d$population,
     national = isTRUE(d$national), controls = d$controls %||% character(),
-    channels = config$channels
+    channels = config$channels,
+    funnel = funnel,
+    mediator = if (funnel) config$mediator,
+    mediator_channels = if (funnel) config$mediator_channels,
+    mediator_controls = if (funnel) d$mediator_controls %||% character()
   )
+}
+
+.wb_blank_scenario <- function(funnel) if (isTRUE(funnel)) funnel_scenario() else config_scenario()
+
+# Switch a mapping between single-stage and full-funnel, guessing the mediator
+# and the Stage 1 channels when needed.
+.wb_set_funnel <- function(mapping, funnel) {
+  mapping$funnel <- isTRUE(funnel)
+  if (mapping$funnel) {
+    mapping$mediator_channels <- mapping$mediator_channels %||% .wb_guess_upper_funnel(mapping$channels$channel)
+    mapping$mediator_controls <- mapping$mediator_controls %||% mapping$controls
+  }
+  mapping
+}
+
+# The part of the mapping one stage of a full-funnel model sees. Stage 1
+# ("mediator") models the mediator from the Stage 1 channels as a non-revenue
+# KPI; Stage 2 ("kpi") adds the mediator as organic media. A single-stage
+# mapping is returned unchanged.
+.wb_stage_mapping <- function(mapping, stage = "kpi") {
+  if (!isTRUE(mapping$funnel)) {
+    mapping$organic <- NULL
+    return(mapping)
+  }
+  if (identical(stage, "mediator")) {
+    ch <- mapping$channels
+    mapping$channels <- ch[ch$channel %in% mapping$mediator_channels, , drop = FALSE]
+    mapping$kpi <- mapping$mediator
+    mapping$kpi_type <- "non_revenue"
+    mapping$revenue_per_kpi <- NULL
+    mapping$controls <- mapping$mediator_controls %||% character()
+    mapping$organic <- NULL
+  } else {
+    mapping$organic <- mapping$mediator
+  }
+  mapping$stage <- stage
+  mapping
 }
 
 # ---- UI -------------------------------------------------------------------------
@@ -189,7 +262,7 @@ run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE,
       shiny::useBusyIndicators()
     ),
     bslib::nav_panel("Data", .wb_data_ui("data", initial)),
-    bslib::nav_panel("Priors", .wb_guided_ui(initial)),
+    bslib::nav_panel("Priors", .wb_stage_switch_ui(initial), .wb_guided_ui(initial)),
     bslib::nav_panel("Prior check", .wb_check_ui("check", initial$check)),
     bslib::nav_panel("Compare", .wb_compare_ui("scenarios")),
     bslib::nav_panel("Code", .wb_code_ui("code", initial$fit)),
@@ -217,36 +290,140 @@ run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE,
     learn <- shiny::reactive(isTRUE(input$learn %||% life$learn))
 
     data_mod <- .wb_data_server("data", initial)
-    channels <- shiny::reactive(data_mod$mapping()$channels$channel %||% character())
-    truth <- shiny::reactive(.wb_truth(data_mod$mapping(), data_mod$source()))
+    funnel <- shiny::reactive(isTRUE(data_mod$mapping()$funnel))
 
-    scenario <- initial$scenarios[[initial$selected]]
-    model_mod <- .wb_model_server("model", channels, initial = scenario$spec)
+    # The guided Priors tab edits one stage at a time. Each stage keeps its own
+    # draft; switching stage stores the live one and loads the other.
+    first <- initial$scenarios[[initial$selected]]
+    funnel_start <- inherits(first, "meridian_funnel_scenario")
+    stage <- shiny::reactiveVal(if (funnel_start) "mediator" else "kpi")
+    stored <- shiny::reactiveValues(
+      mediator = if (funnel_start) first$mediator else config_scenario(),
+      kpi = if (funnel_start) first$kpi else config_scenario()
+    )
+    live <- if (funnel_start) first$mediator else first
+
+    stage_mapping <- shiny::reactive(.wb_stage_mapping(data_mod$mapping(), stage()))
+    channels <- shiny::reactive(stage_mapping()$channels$channel %||% character())
+    mediator <- shiny::reactive(stage_mapping()$organic)
+    truth <- shiny::reactive(.wb_truth(stage_mapping(), data_mod$source()))
+
+    model_mod <- .wb_model_server("model", channels, initial = live$spec)
     priors_mod <- .wb_priors_server(
       "priors", channels,
       prior_type = shiny::reactive(model_mod$spec()$media_prior_type %||% "roi"),
-      data = data_mod$data, mapping = data_mod$mapping,
-      learn = learn, truth = truth, initial = scenario$priors
+      data = data_mod$data, mapping = stage_mapping,
+      learn = learn, truth = truth, initial = live$priors,
+      mediator = mediator,
+      organic_type = shiny::reactive(model_mod$spec()$organic_media_prior_type %||% "contribution")
     )
     .wb_curves_server(
       "curves", channels, priors = priors_mod$all, model = model_mod,
-      data = data_mod$data, mapping = data_mod$mapping, learn = learn, truth = truth
+      data = data_mod$data, mapping = stage_mapping, learn = learn, truth = truth
     )
+
+    # The live stage as a scenario: organic options only apply when the stage
+    # has the mediator as organic media.
+    stage_core <- shiny::reactive({
+      spec <- model_mod$spec()
+      if (is.null(mediator())) spec$organic_media_prior_type <- NULL
+      config_scenario(spec = spec, priors = priors_mod$priors())
+    })
+    draft_core <- shiny::reactive({
+      if (!funnel()) return(stage_core())
+      parts <- list(mediator = stored$mediator, kpi = stored$kpi)
+      parts[[stage()]] <- stage_core()
+      funnel_scenario(mediator = parts$mediator, kpi = parts$kpi)
+    })
+    load_stage <- function(s) {
+      model_mod$load(s$spec)
+      priors_mod$load(s$priors)
+    }
+    load_scenario <- function(s) {
+      if (inherits(s, "meridian_funnel_scenario")) {
+        stored$mediator <- s$mediator
+        stored$kpi <- s$kpi
+        load_stage(s[[shiny::isolate(stage())]])
+      } else {
+        load_stage(s)
+      }
+    }
+    switch_stage <- function(to) {
+      from <- shiny::isolate(stage())
+      if (identical(to, from)) return(invisible())
+      cur <- tryCatch(shiny::isolate(stage_core()), error = function(e) e)
+      if (inherits(cur, "error")) {
+        shiny::showNotification(paste("Fix this stage's settings before switching:", cli::ansi_strip(conditionMessage(cur))),
+                                type = "error")
+        shiny::updateRadioButtons(session, "stage", selected = from)
+        return(invisible())
+      }
+      stored[[from]] <- cur
+      stage(to)
+      load_stage(shiny::isolate(stored[[to]]))
+    }
+    shiny::observeEvent(input$stage, switch_stage(input$stage))
+
+    same_scenario <- function(a, b) .wb_same_any(a, b, data_mod$mapping())
 
     check_mod <- .wb_check_server(
       "check",
       data = data_mod$data, mapping = data_mod$mapping, source = data_mod$source,
       issues = data_mod$issues, draft = shiny::reactive(scen_mod$draft()),
-      learn = learn, truth = truth, initial = initial$check
+      learn = learn, initial = initial$check
     )
     scen_mod <- .wb_scenarios_server(
       "scenarios", initial,
-      spec = model_mod$spec, priors = priors_mod$priors, channels = channels,
-      load_spec = model_mod$load, load_priors = priors_mod$load,
-      run_check = check_mod$run, learn = learn, truth = truth,
-      data = data_mod$data, mapping = data_mod$mapping
+      draft_core = draft_core, same = same_scenario, load_scenario = load_scenario,
+      run_check = check_mod$run, learn = learn,
+      data = data_mod$data, mapping = data_mod$mapping, source = data_mod$source
     )
-    .wb_guided_server(input, session)
+    .wb_guided_server(input, session, funnel_stage2 = shiny::reactive(funnel() && identical(stage(), "kpi")))
+
+    # Switching between single-stage and full-funnel starts a fresh scenario
+    # list: the two kinds of scenario hold different things.
+    # funnel() re-evaluates whenever any part of the mapping changes, so act
+    # only when its value does.
+    mode <- shiny::reactiveVal(funnel_start)
+    shiny::observe({
+      is_funnel <- funnel()
+      if (identical(is_funnel, shiny::isolate(mode()))) return()
+      shiny::isolate({
+        mode(is_funnel)
+        stored$mediator <- config_scenario()
+        stored$kpi <- config_scenario()
+        to <- if (is_funnel) "mediator" else "kpi"
+        stage(to)
+        shiny::updateRadioButtons(session, "stage", selected = to)
+        scen_mod$reset(.wb_blank_scenario(is_funnel))
+        shiny::showNotification(
+          if (is_funnel) "Full-funnel model: scenarios now hold settings for both stages." else "Single-stage model: scenarios reset.",
+          type = "message"
+        )
+      })
+    })
+
+    output$funnel_mode <- shiny::reactive(funnel())
+    shiny::outputOptions(output, "funnel_mode", suspendWhenHidden = FALSE)
+    output$stage_caption <- shiny::renderUI({
+      m <- data_mod$mapping()
+      shiny::req(isTRUE(m$funnel))
+      txt <- if (identical(stage(), "mediator")) {
+        sprintf("Stage 1 models %s from %s. Set the carryover and effect of these channels on the mediator.",
+                m$mediator %||% "the mediator", paste(m$mediator_channels, collapse = ", "))
+      } else {
+        sprintf("Stage 2 models %s from all channels plus %s (linear). Its Mediator step sets the mediator's carryover and effect.",
+                m$kpi, m$mediator %||% "the mediator")
+      }
+      shiny::p(class = "wb-hint mb-0", txt)
+    })
+    output$funnel_adstock <- shiny::renderPlot({
+      m <- data_mod$mapping()
+      shiny::req(isTRUE(m$funnel), length(m$mediator_channels))
+      s1 <- if (identical(stage(), "mediator")) stage_core() else stored$mediator
+      s2 <- if (identical(stage(), "kpi")) stage_core() else stored$kpi
+      .wb_plot_funnel_adstock(s1, s2, m)
+    }, res = 96)
 
     config_args <- shiny::reactive({
       shiny::validate(shiny::need(!length(data_mod$issues()), "Fix the data mapping on the Data tab first."))
@@ -302,7 +479,11 @@ run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE,
 # Arguments for meridian_config() from the app state (fit settings are added
 # by the code module).
 .wb_config_args <- function(mapping, source, scenarios, selected, check) {
-  list(
+  funnel <- if (isTRUE(mapping$funnel)) {
+    list(mediator = mapping$mediator, mediator_channels = mapping$mediator_channels,
+         mediator_controls = if (length(mapping$mediator_controls)) mapping$mediator_controls else NULL)
+  }
+  c(list(
     kpi = mapping$kpi, channels = mapping$channels,
     time = mapping$time,
     geo = if (isTRUE(mapping$national)) "geo" else mapping$geo,
@@ -313,7 +494,23 @@ run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE,
     national = isTRUE(mapping$national),
     data_source = source,
     scenarios = scenarios, selected = selected, check = check
-  )
+  ), funnel)
+}
+
+# meridian_config() or, with a mediator, funnel_config().
+.wb_build_config <- function(..., mediator = NULL, mediator_channels = NULL, mediator_controls = NULL) {
+  if (is.null(mediator)) return(meridian_config(...))
+  funnel_config(..., mediator = mediator, mediator_channels = mediator_channels,
+                mediator_controls = mediator_controls)
+}
+
+# Equivalent scenarios of either kind, ignoring options at their defaults.
+.wb_same_any <- function(a, b, mapping) {
+  if (inherits(a, "meridian_funnel_scenario") != inherits(b, "meridian_funnel_scenario")) return(FALSE)
+  if (!inherits(a, "meridian_funnel_scenario")) return(.wb_same_scenario(a, b, mapping$channels$channel))
+  identical(a$notes, b$notes) &&
+    .wb_same_scenario(a$mediator, b$mediator, mapping$mediator_channels %||% character()) &&
+    .wb_same_scenario(a$kpi, b$kpi, mapping$channels$channel)
 }
 
 # ---- Column guessing ------------------------------------------------------------
@@ -324,13 +521,21 @@ run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE,
 
 .guess_column <- function(columns, role) {
   patterns <- switch(role,
+    mediator = c("bgqv", "brand.?search", "branded", "brand.?query", "query.?volume"),
     kpi = c("kpi", "conversion", "sales", "revenue"),
     time = c("time", "week", "date", "period", "month"),
     geo = c("geo", "region", "market", "dma", "state"),
     population = "population"
   )
   hit <- which(vapply(tolower(columns), function(x) any(vapply(patterns, grepl, logical(1), x = x)), logical(1)))
-  if (length(hit)) columns[hit[1]] else columns[1]
+  if (length(hit)) columns[hit[1]] else if (identical(role, "mediator")) NULL else columns[1]
+}
+
+# Channels likely to work through brand interest (upper funnel); the first
+# channel when none match.
+.wb_guess_upper_funnel <- function(channels) {
+  hit <- .guess_columns(channels, c("video", "tv", "television", "display", "youtube", "ctv", "olv", "brand", "awareness"))
+  if (length(hit)) hit else utils::head(channels, 1L)
 }
 
 .guess_columns <- function(columns, patterns) {
@@ -371,17 +576,25 @@ run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE,
   num <- .wb_numeric_columns(data)
   channels <- .guess_channels(num)
   used <- c(channels$spend, stats::na.omit(channels$media))
-  kpi <- .guess_column(setdiff(num, used), "kpi")
+  mediator <- .guess_column(setdiff(num, used), "mediator")
+  rpk <- .guess_columns(setdiff(num, used), c("revenue_per", "value_per", "revenue_per_kpi"))
+  rpk <- if (length(rpk)) rpk[[1]] else NULL
+  kpi <- .guess_column(setdiff(num, c(used, mediator, rpk)), "kpi")
+  controls <- setdiff(.guess_columns(num, c("control", "price", "promo", "index", "generic")), c(used, kpi, mediator, rpk))
   list(
     kpi = kpi,
     kpi_type = if (grepl("revenue|sales", kpi, ignore.case = TRUE)) "revenue" else "non_revenue",
-    revenue_per_kpi = NULL,
+    revenue_per_kpi = rpk,
     time = .guess_column(cols, "time"),
     geo = .guess_column(cols, "geo"),
     population = .guess_column(cols, "population"),
     national = !any(grepl("geo|region|market|dma|state", cols, ignore.case = TRUE)),
-    controls = setdiff(.guess_columns(num, c("control", "price", "promo", "index")), c(used, kpi)),
-    channels = channels
+    controls = controls,
+    channels = channels,
+    funnel = !is.null(mediator),
+    mediator = mediator,
+    mediator_channels = if (!is.null(mediator)) .wb_guess_upper_funnel(channels$channel),
+    mediator_controls = if (!is.null(mediator)) controls
   )
 }
 
@@ -400,6 +613,7 @@ run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE,
 )
 
 .wb_truth <- function(mapping, source) {
+  if (identical(source, "package:funnel_sales")) return(.wb_funnel_truth(mapping))
   if (!identical(source, "package:sales") || is.null(mapping) ||
       !identical(mapping$kpi, "conversions")) {
     return(NULL)
@@ -410,4 +624,40 @@ run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE,
   out <- .sales_truth
   out$channel <- ch$channel[i]
   out[c("channel", "alpha", "ec", "slope", "pct_of_contribution")]
+}
+
+# Values used to simulate `funnel_sales` (data-raw/funnel_sales.R), for the
+# stage the mapping describes. The mediator's carryover and share of the KPI
+# ride along as an attribute for the Mediator step.
+.wb_funnel_truth <- function(mapping) {
+  if (is.null(mapping) || !isTRUE(mapping$funnel)) return(NULL)
+  tr <- attr(get("funnel_sales", envir = asNamespace("meridianR")), "truth")
+  p <- tr$params
+  sim <- data.frame(
+    spend = c("video_spend", "search_spend", "social_spend"),
+    alpha = c(p$video$alpha, p$search$alpha, p$social$alpha),
+    ec = c(p$video$ec, p$search$ec, p$social$ec),
+    slope = c(p$video$slope, p$search$slope, p$social$slope),
+    stringsAsFactors = FALSE
+  )
+  total <- sum(get("funnel_sales", envir = asNamespace("meridianR"))$conversions)
+  direct <- tr$effects$direct[match(c("Video", "Search", "Social"), tr$effects$channel)]
+  stage <- mapping$stage %||% "kpi"
+  sim$pct_of_contribution <- if (identical(stage, "kpi") && identical(mapping$kpi, "conversions")) {
+    100 * direct / total
+  } else {
+    NA_real_
+  }
+  if (identical(stage, "mediator") && !identical(mapping$kpi, "bgqv")) return(NULL)
+  ch <- mapping$channels
+  i <- match(sim$spend, ch$spend)
+  keep <- !is.na(i)
+  if (!any(keep)) return(NULL)
+  out <- sim[keep, ]
+  out$channel <- ch$channel[i[keep]]
+  out <- out[c("channel", "alpha", "ec", "slope", "pct_of_contribution")]
+  if (identical(stage, "kpi") && identical(mapping$organic, "bgqv")) {
+    attr(out, "mediator") <- list(alpha = p$bgqv_alpha, share = tr$bgqv_share)
+  }
+  out
 }

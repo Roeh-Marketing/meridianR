@@ -86,6 +86,23 @@ test_that("full_funnel_incremental() matches the ROI decomposition", {
   expect_equal(roi$mean[roi$channel == "TV" & roi$effect == "indirect"], tv_indirect, tolerance = 1e-4)
 })
 
+test_that("the decomposition also works on prior draws", {
+  skip_if_no_full_funnel()
+  m <- two_stage_toy()
+  ff <- full_funnel_analyzer(m$stage2, list(brand_search = m$stage1))
+  roi <- full_funnel_roi(ff, use_posterior = FALSE)
+  expect_named(roi, c("channel", "effect", "mean", "ci_lo", "ci_hi"))
+  wide <- stats::setNames(roi$mean, paste(roi$channel, roi$effect))
+  expect_equal(unname(wide["TV total"]), unname(wide["TV indirect"] + wide["TV remaining"]), tolerance = 1e-6)
+  expect_equal(unname(wide["Search indirect"]), 0)
+
+  d <- full_funnel_incremental(ff, "indirect", draws = TRUE, use_posterior = FALSE)
+  expect_equal(nrow(d), 20L * 2L) # prior_draws = 20
+  spend <- sum(toy_df(n_geos = 2, n_weeks = 30)$tv_spend)
+  expect_equal(unname(wide["TV indirect"]), mean(d$incremental_outcome[d$channel == "TV"]) / spend, tolerance = 1e-4)
+  expect_error(full_funnel_roi(ff, use_posterior = "no"), "TRUE or FALSE")
+})
+
 test_that("full_funnel_analyzer() reports Meridian's validation errors", {
   skip_if_no_full_funnel()
   m <- two_stage_toy()

@@ -8,14 +8,15 @@
 \usage{
 full_funnel_analyzer(model, mediator_models)
 
-full_funnel_roi(analyzer, confidence_level = 0.9)
+full_funnel_roi(analyzer, confidence_level = 0.9, use_posterior = TRUE)
 
 full_funnel_incremental(
   analyzer,
   effect_type = c("total", "indirect", "remaining"),
   use_kpi = FALSE,
   confidence_level = 0.9,
-  draws = FALSE
+  draws = FALSE,
+  use_posterior = TRUE
 )
 }
 \arguments{
@@ -28,12 +29,16 @@ name must be the Stage 2 organic-media channel for that mediator.}
 
 \item{confidence_level}{Width of the credible intervals.}
 
+\item{use_posterior}{Use posterior draws (the default) or prior draws? With
+\code{FALSE}, both stages need only \code{\link[=sample_prior]{sample_prior()}} with the same number of
+draws, so the decomposition shows what the priors imply before any MCMC.}
+
 \item{effect_type}{\code{"total"}, \code{"indirect"} (through the mediators), or
 \code{"remaining"} (Stage 2's own effect).}
 
 \item{use_kpi}{Report KPI units instead of revenue?}
 
-\item{draws}{Return one row per posterior draw instead of a summary?}
+\item{draws}{Return one row per draw instead of a summary?}
 }
 \value{
 \code{full_funnel_analyzer()} returns a \code{meridian_full_funnel_analyzer}
@@ -43,7 +48,9 @@ name must be the Stage 2 organic-media channel for that mediator.}
 and effect (\code{"indirect"}, \code{"remaining"}, \code{"total"}) and the columns
 \code{mean}, \code{ci_lo}, and \code{ci_hi}. It is Meridian's \code{compute_roi_decomposition()}
 in long form: ROI is incremental outcome (revenue when \code{revenue_per_kpi} is
-available, otherwise KPI) divided by total spend, per posterior draw.
+available, otherwise KPI) divided by total spend, per draw. For prior draws
+the same ratio is computed in R from the analyzer's prior incremental
+outcome.
 
 \code{full_funnel_incremental()} returns a tibble of incremental outcome
 for each paid channel, summed over geos and time: \code{channel}, \code{metric}

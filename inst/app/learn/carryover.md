@@ -5,3 +5,5 @@
 - A wide band means the data must decide the shape; a narrow band means the prior decides.
 
 Dashed lines are the decay curves used to simulate `sales`: `alpha` 0.55 for TV and 0.30 for Search. They are comparable only under geometric decay.
+
+In a full-funnel model this step is set per stage: Stage 1 is the channels' carryover on the mediator, Stage 2 their carryover on the KPI. A brand channel's carryover should look similar in both; much longer carryover in Stage 2 is a sign its direct effect is soaking up lagged brand effects.
