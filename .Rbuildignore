@@ -15,3 +15,5 @@
 ^\.uv-python$
 ^Rplots\.pdf$
 __pycache__
+^vignettes/articles$
+^\.git$

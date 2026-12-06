@@ -53,6 +53,10 @@ Initial development release (data and modeling core).
   and splits each channel's prior ROI into indirect and remaining parts;
   Compare shows either stage and the compounded carryover. Done returns a
   `funnel_config()`. Learn mode marks the simulation truth for `funnel_sales`.
+* The pkgdown site has articles on mapping data, the prior workbench
+  (including full-funnel mode), prior checks, fitting and comparing scenarios,
+  configurations, full-funnel models, the Python environment, and using
+  meridianR with coding assistants. The README links to them.
 * The bundled `meridianr` agent skill covers full-funnel models: a new
   `references/full-funnel.md` (when to use one, `funnel_config()`, the priors
   that matter, checking, fitting and explaining the indirect and remaining
