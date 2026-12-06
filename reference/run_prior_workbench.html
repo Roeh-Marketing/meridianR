@@ -69,6 +69,7 @@ compares named prior scenarios. It never runs MCMC.</p>
 <span>  data <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  config <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  learn <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  funnel <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  launch.browser <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/interactive.html" class="external-link">interactive</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -79,18 +80,26 @@ compares named prior scenarios. It never runs MCMC.</p>
 
 <dl><dt id="arg-data">data<a class="anchor" aria-label="anchor" href="#arg-data"></a></dt>
 <dd><p>A data frame in geo-time long form. Defaults to the simulated
-<code>sales</code> data; the app can also load a CSV file.</p></dd>
+<code>sales</code> data (or <a href="funnel_sales.html">funnel_sales</a> in full-funnel mode); the app can also load
+a CSV file.</p></dd>
 
 
 <dt id="arg-config">config<a class="anchor" aria-label="anchor" href="#arg-config"></a></dt>
-<dd><p>A <code><a href="meridian_config.html">meridian_config()</a></code>, or the path to one saved with
-<code><a href="write_config.html">write_config()</a></code>, to continue from. Its column mapping and scenarios are
-loaded into the app. When <code>data</code> is <code>NULL</code>, the configuration's
-<code>"package:"</code> or <code>"file:"</code> data source is used if it can be found.</p></dd>
+<dd><p>A <code><a href="meridian_config.html">meridian_config()</a></code> or <code><a href="funnel_config.html">funnel_config()</a></code>, or the path to one
+saved with <code><a href="write_config.html">write_config()</a></code>, to continue from. Its column mapping and
+scenarios are loaded into the app. When <code>data</code> is <code>NULL</code>, the
+configuration's <code>"package:"</code> or <code>"file:"</code> data source is used if it can be
+found.</p></dd>
 
 
 <dt id="arg-learn">learn<a class="anchor" aria-label="anchor" href="#arg-learn"></a></dt>
 <dd><p>Start in learn mode?</p></dd>
+
+
+<dt id="arg-funnel">funnel<a class="anchor" aria-label="anchor" href="#arg-funnel"></a></dt>
+<dd><p>Start in full-funnel mode? Defaults to <code>TRUE</code> for a
+<code><a href="funnel_config.html">funnel_config()</a></code> and otherwise to whether the data has a recognizable
+mediator column (such as <code>bgqv</code>).</p></dd>
 
 
 <dt id="arg-launch-browser">launch.browser<a class="anchor" aria-label="anchor" href="#arg-launch-browser"></a></dt>
@@ -100,8 +109,8 @@ loaded into the app. When <code>data</code> is <code>NULL</code>, the configurat
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A <code>meridian_config</code>, or <code>NULL</code> if the app closed before the setup
-was valid.</p>
+    <p>A <code>meridian_config</code> (or a <code>meridian_funnel_config</code> in full-funnel
+mode), or <code>NULL</code> if the app closed before the setup was valid.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -117,11 +126,21 @@ simulation's Hill curve is defined on spend rather than Meridian's media
 units.</p>
 <p>The prior checks start Python and Meridian the first time they run, which
 takes 10 to 30 seconds. Everything else in the app is pure R.</p>
+<p><strong>Full-funnel mode.</strong> Choose "Full funnel" on the Data tab (or pass
+<code>funnel = TRUE</code>, or a <code><a href="funnel_config.html">funnel_config()</a></code>) to set up Meridian's two-stage
+model: Stage 1 models a mediator such as branded search from the
+upper-funnel channels, and Stage 2 models the KPI from all channels with the
+mediator as linear organic media. The Priors tab then has a stage switch,
+each stage keeps its own options and priors, and Stage 2 adds a Mediator
+step for the mediator's carryover and effect, with the compounded carryover
+of the indirect path. The prior check runs both stages and, on Meridian 2.2
+or later, splits each channel's prior ROI into the part through the mediator
+and the rest. Done returns a <code><a href="funnel_config.html">funnel_config()</a></code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="meridian_config.html">meridian_config()</a></code>, <code><a href="config_code.html">config_code()</a></code>, <code><a href="prior_metrics.html">prior_metrics()</a></code>,
-<code><a href="plot_implied_adstock.html">plot_implied_adstock()</a></code></p></div>
+    <div class="dont-index"><p><code><a href="meridian_config.html">meridian_config()</a></code>, <code><a href="funnel_config.html">funnel_config()</a></code>, <code><a href="config_code.html">config_code()</a></code>,
+<code><a href="prior_metrics.html">prior_metrics()</a></code>, <code><a href="plot_implied_adstock.html">plot_implied_adstock()</a></code></p></div>
     </div>
 
     <div class="section level2">
@@ -130,6 +149,9 @@ takes 10 to 30 seconds. Everything else in the app is pure R.</p>
 <span class="r-in"><span><span class="va">cfg</span> <span class="op">&lt;-</span> <span class="fu">run_prior_workbench</span><span class="op">(</span>learn <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="write_config.html">write_config</a></span><span class="op">(</span><span class="va">cfg</span>, <span class="st">"mmm-config.yml"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu"><a href="config_code.html">config_code</a></span><span class="op">(</span><span class="va">cfg</span><span class="op">)</span>, <span class="st">"mmm.R"</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Full funnel, on the simulated branded-search data</span></span></span>
+<span class="r-in"><span><span class="va">ff</span> <span class="op">&lt;-</span> <span class="fu">run_prior_workbench</span><span class="op">(</span>funnel <span class="op">=</span> <span class="cn">TRUE</span>, learn <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

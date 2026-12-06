@@ -17,6 +17,7 @@ run_prior_workbench(
   data = NULL,
   config = NULL,
   learn = FALSE,
+  funnel = NULL,
   launch.browser = interactive()
 )
 ```
@@ -26,12 +27,16 @@ run_prior_workbench(
 - data:
 
   A data frame in geo-time long form. Defaults to the simulated `sales`
-  data; the app can also load a CSV file.
+  data (or
+  [funnel_sales](https://roeh-marketing.github.io/meridianR/reference/funnel_sales.md)
+  in full-funnel mode); the app can also load a CSV file.
 
 - config:
 
   A
-  [`meridian_config()`](https://roeh-marketing.github.io/meridianR/reference/meridian_config.md),
+  [`meridian_config()`](https://roeh-marketing.github.io/meridianR/reference/meridian_config.md)
+  or
+  [`funnel_config()`](https://roeh-marketing.github.io/meridianR/reference/funnel_config.md),
   or the path to one saved with
   [`write_config()`](https://roeh-marketing.github.io/meridianR/reference/write_config.md),
   to continue from. Its column mapping and scenarios are loaded into the
@@ -42,6 +47,13 @@ run_prior_workbench(
 
   Start in learn mode?
 
+- funnel:
+
+  Start in full-funnel mode? Defaults to `TRUE` for a
+  [`funnel_config()`](https://roeh-marketing.github.io/meridianR/reference/funnel_config.md)
+  and otherwise to whether the data has a recognizable mediator column
+  (such as `bgqv`).
+
 - launch.browser:
 
   Whether to open the app in a browser. Defaults to
@@ -49,8 +61,8 @@ run_prior_workbench(
 
 ## Value
 
-A `meridian_config`, or `NULL` if the app closed before the setup was
-valid.
+A `meridian_config` (or a `meridian_funnel_config` in full-funnel mode),
+or `NULL` if the app closed before the setup was valid.
 
 ## Details
 
@@ -73,9 +85,24 @@ Meridian's media units.
 The prior checks start Python and Meridian the first time they run,
 which takes 10 to 30 seconds. Everything else in the app is pure R.
 
+**Full-funnel mode.** Choose "Full funnel" on the Data tab (or pass
+`funnel = TRUE`, or a
+[`funnel_config()`](https://roeh-marketing.github.io/meridianR/reference/funnel_config.md))
+to set up Meridian's two-stage model: Stage 1 models a mediator such as
+branded search from the upper-funnel channels, and Stage 2 models the
+KPI from all channels with the mediator as linear organic media. The
+Priors tab then has a stage switch, each stage keeps its own options and
+priors, and Stage 2 adds a Mediator step for the mediator's carryover
+and effect, with the compounded carryover of the indirect path. The
+prior check runs both stages and, on Meridian 2.2 or later, splits each
+channel's prior ROI into the part through the mediator and the rest.
+Done returns a
+[`funnel_config()`](https://roeh-marketing.github.io/meridianR/reference/funnel_config.md).
+
 ## See also
 
 [`meridian_config()`](https://roeh-marketing.github.io/meridianR/reference/meridian_config.md),
+[`funnel_config()`](https://roeh-marketing.github.io/meridianR/reference/funnel_config.md),
 [`config_code()`](https://roeh-marketing.github.io/meridianR/reference/config_code.md),
 [`prior_metrics()`](https://roeh-marketing.github.io/meridianR/reference/prior_metrics.md),
 [`plot_implied_adstock()`](https://roeh-marketing.github.io/meridianR/reference/plot_implied_adstock.md)
@@ -87,5 +114,8 @@ if (FALSE) { # \dontrun{
 cfg <- run_prior_workbench(learn = TRUE)
 write_config(cfg, "mmm-config.yml")
 writeLines(config_code(cfg), "mmm.R")
+
+# Full funnel, on the simulated branded-search data
+ff <- run_prior_workbench(funnel = TRUE, learn = TRUE)
 } # }
 ```

@@ -157,6 +157,14 @@ so `config_code(cfg)` gives the script and
 [`vignette("choosing-priors")`](https://roeh-marketing.github.io/meridianR/articles/choosing-priors.md)
 for the same workflow in code.
 
+For a full-funnel (two-stage) model, where a mediator such as branded
+search carries part of upper-funnel media’s effect, start it with
+`run_prior_workbench(funnel = TRUE)`. Each stage gets its own priors,
+Stage 2 adds the mediator’s carryover and effect, and the prior check
+splits each channel’s prior ROI into the part through the mediator and
+the rest. **Done** returns a
+[`funnel_config()`](https://roeh-marketing.github.io/meridianR/reference/funnel_config.md).
+
 ## Using meridianR with coding assistants
 
 meridianR ships an [Agent Skill](https://agentskills.io) named

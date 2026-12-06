@@ -58,14 +58,15 @@ funnel media drive and that in turn drives the KPI. It uses two models:</p>
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">full_funnel_analyzer</span><span class="op">(</span><span class="va">model</span>, <span class="va">mediator_models</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">full_funnel_roi</span><span class="op">(</span><span class="va">analyzer</span>, confidence_level <span class="op">=</span> <span class="fl">0.9</span><span class="op">)</span></span>
+<span><span class="fu">full_funnel_roi</span><span class="op">(</span><span class="va">analyzer</span>, confidence_level <span class="op">=</span> <span class="fl">0.9</span>, use_posterior <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">full_funnel_incremental</span><span class="op">(</span></span>
 <span>  <span class="va">analyzer</span>,</span>
 <span>  effect_type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"total"</span>, <span class="st">"indirect"</span>, <span class="st">"remaining"</span><span class="op">)</span>,</span>
 <span>  use_kpi <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  confidence_level <span class="op">=</span> <span class="fl">0.9</span>,</span>
-<span>  draws <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  draws <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  use_posterior <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -90,6 +91,12 @@ name must be the Stage 2 organic-media channel for that mediator.</p></dd>
 <dd><p>Width of the credible intervals.</p></dd>
 
 
+<dt id="arg-use-posterior">use_posterior<a class="anchor" aria-label="anchor" href="#arg-use-posterior"></a></dt>
+<dd><p>Use posterior draws (the default) or prior draws? With
+<code>FALSE</code>, both stages need only <code><a href="sample_prior.html">sample_prior()</a></code> with the same number of
+draws, so the decomposition shows what the priors imply before any MCMC.</p></dd>
+
+
 <dt id="arg-effect-type">effect_type<a class="anchor" aria-label="anchor" href="#arg-effect-type"></a></dt>
 <dd><p><code>"total"</code>, <code>"indirect"</code> (through the mediators), or
 <code>"remaining"</code> (Stage 2's own effect).</p></dd>
@@ -100,7 +107,7 @@ name must be the Stage 2 organic-media channel for that mediator.</p></dd>
 
 
 <dt id="arg-draws">draws<a class="anchor" aria-label="anchor" href="#arg-draws"></a></dt>
-<dd><p>Return one row per posterior draw instead of a summary?</p></dd>
+<dd><p>Return one row per draw instead of a summary?</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -111,7 +118,9 @@ name must be the Stage 2 organic-media channel for that mediator.</p></dd>
 and effect (<code>"indirect"</code>, <code>"remaining"</code>, <code>"total"</code>) and the columns
 <code>mean</code>, <code>ci_lo</code>, and <code>ci_hi</code>. It is Meridian's <code>compute_roi_decomposition()</code>
 in long form: ROI is incremental outcome (revenue when <code>revenue_per_kpi</code> is
-available, otherwise KPI) divided by total spend, per posterior draw.</p>
+available, otherwise KPI) divided by total spend, per draw. For prior draws
+the same ratio is computed in R from the analyzer's prior incremental
+outcome.</p>
 <p><code>full_funnel_incremental()</code> returns a tibble of incremental outcome
 for each paid channel, summed over geos and time: <code>channel</code>, <code>metric</code>
 (<code>mean</code>, <code>median</code>, <code>ci_lo</code>, <code>ci_hi</code>) and <code>incremental_outcome</code>, or with

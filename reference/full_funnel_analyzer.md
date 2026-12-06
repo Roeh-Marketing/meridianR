@@ -11,14 +11,15 @@ models:
 ``` r
 full_funnel_analyzer(model, mediator_models)
 
-full_funnel_roi(analyzer, confidence_level = 0.9)
+full_funnel_roi(analyzer, confidence_level = 0.9, use_posterior = TRUE)
 
 full_funnel_incremental(
   analyzer,
   effect_type = c("total", "indirect", "remaining"),
   use_kpi = FALSE,
   confidence_level = 0.9,
-  draws = FALSE
+  draws = FALSE,
+  use_posterior = TRUE
 )
 ```
 
@@ -41,6 +42,14 @@ full_funnel_incremental(
 
   Width of the credible intervals.
 
+- use_posterior:
+
+  Use posterior draws (the default) or prior draws? With `FALSE`, both
+  stages need only
+  [`sample_prior()`](https://roeh-marketing.github.io/meridianR/reference/sample_prior.md)
+  with the same number of draws, so the decomposition shows what the
+  priors imply before any MCMC.
+
 - effect_type:
 
   `"total"`, `"indirect"` (through the mediators), or `"remaining"`
@@ -52,7 +61,7 @@ full_funnel_incremental(
 
 - draws:
 
-  Return one row per posterior draw instead of a summary?
+  Return one row per draw instead of a summary?
 
 ## Value
 
@@ -64,7 +73,9 @@ a
 effect (`"indirect"`, `"remaining"`, `"total"`) and the columns `mean`,
 `ci_lo`, and `ci_hi`. It is Meridian's `compute_roi_decomposition()` in
 long form: ROI is incremental outcome (revenue when `revenue_per_kpi` is
-available, otherwise KPI) divided by total spend, per posterior draw.
+available, otherwise KPI) divided by total spend, per draw. For prior
+draws the same ratio is computed in R from the analyzer's prior
+incremental outcome.
 
 `full_funnel_incremental()` returns a tibble of incremental outcome for
 each paid channel, summed over geos and time: `channel`, `metric`
