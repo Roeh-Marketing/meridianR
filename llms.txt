@@ -10,6 +10,17 @@ with tidy data in and out, S3
 [`print()`](https://rdrr.io/r/base/print.html)/[`summary()`](https://rdrr.io/r/base/summary.html),
 and pipe-friendly verbs.
 
+![The prior workbench: set carryover, saturation and effect-size priors
+step by step, save them as scenarios, and compare up to five side by
+side before fitting.](reference/figures/workbench-tour.gif)
+
+The prior workbench: set carryover, saturation and effect-size priors
+step by step, save them as scenarios, and compare up to five side by
+side before fitting.
+
+*The [prior workbench](#exploring-priors-before-fitting): see what your
+priors mean before you fit anything.*
+
 ## Installation
 
 Install the development version from GitHub:
