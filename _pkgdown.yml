@@ -22,6 +22,10 @@ articles:
   - choosing-priors
   - articles/prior-workbench
   - articles/prior-checks
+- title: Full funnel
+  navbar: Full funnel
+  contents:
+  - articles/full-funnel
 - title: Setup
   navbar: Setup
   contents:

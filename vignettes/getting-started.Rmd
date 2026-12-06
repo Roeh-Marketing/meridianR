@@ -176,7 +176,8 @@ return the same model object.
 
 [Fitting, diagnostics and comparing scenarios](https://roeh-marketing.github.io/meridianR/articles/fit-and-compare.html) covers
 convergence checks, reading results, and fitting several prior scenarios side
-by side.
+by side. When a brand metric such as branded search carries part of
+upper-funnel media's effect, see [Full-funnel models](https://roeh-marketing.github.io/meridianR/articles/full-funnel.html).
 
 ## Save and reload
 

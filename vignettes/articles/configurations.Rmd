@@ -139,6 +139,7 @@ mmm <- config_model(cfg, sales, scenario = "default_priors")
 | `data$source` `package:sales` / `file:<path>` / `object:<expr>` | `data <- meridianR::sales` / `read.csv("<path>")` / `data <- <expr>` |
 | `data$kpi`, `time`, `geo`, `population`, `controls`, `revenue_per_kpi`, `kpi_type`, `national` | Same-named arguments of `as_meridian_input()` |
 | `channels$channel`, `media`, `spend` | `media_channels`, `media`, `media_spend` |
+| `organic_media` | `organic_media`; its priors are the `*_om` fields |
 | `scenarios$<name>$spec$<option>` | `model_spec(<option> = ...)` |
 | `scenarios$<name>$priors$<field>` | `model_spec(prior = prior_distribution(<field> = prior_*(...)))` |
 | `check$n_draws`, `check$seed` | `sample_prior(mmm, n_draws = , seed = )`; also `fit(prior_draws = )` |
@@ -158,9 +159,22 @@ mmm <- config_model(cfg, sales, scenario = "default_priors")
 5. To keep reviewing interactively, reopen it with
    `run_prior_workbench(config = "mmm-config.yml")`.
 
+## Full-funnel configurations
+
+`funnel_config()` is the two-stage counterpart: a mediator column (such as
+branded search), the paid channels, the Stage 1 channels that drive the
+mediator, controls for each stage, and `funnel_scenario()`s that hold one
+`config_scenario()` per stage. `config_model()` returns both models,
+`config_code()` writes a script that checks and fits both stages and ends with
+the ROI split, and `write_config()` / `read_config()` save and load it. See
+[Full-funnel models](full-funnel.html).
+
 ## What configurations don't cover yet
 
-Configurations cover paid media, controls and `revenue_per_kpi`. For reach and
-frequency, organic media or non-media treatments, write the
-`as_meridian_input()` call by hand (see [Mapping your data](data-input.html))
-and use the generated script as a starting point.
+Configurations cover paid and organic media, controls and `revenue_per_kpi`,
+and scenarios accept `saturation_spec`, `organic_media_prior_type` and
+`population_scaled_controls` besides the options above. For reach and frequency
+or non-media treatments, write the `as_meridian_input()` call by hand (see
+[Mapping your data](data-input.html)) and use the generated script as a
+starting point. Configuration files are schema version 2; version 1 files
+still read.
