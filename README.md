@@ -121,79 +121,25 @@ paid-media priors, draws the curves they allow, runs the prior checks, and
 compares saved scenarios, all without MCMC. Learn mode explains each step and,
 with `sales`, marks the values used to simulate the data. **Done** returns a
 `meridian_config()`, so `config_code(cfg)` gives the script and
-`run_prior_workbench(config = cfg)` reopens it. See `vignette("choosing-priors")`
-for the same workflow in code.
+`run_prior_workbench(config = cfg)` reopens it. See
+[The prior workbench](https://roeh-marketing.github.io/meridianR/articles/prior-workbench.html)
+for a tour, and `vignette("choosing-priors")` for the same workflow in code.
 
 ## Using meridianR with coding assistants
 
-meridianR ships an [Agent Skill](https://agentskills.io) named `meridianr`. It
-teaches coding assistants to build models with meridianR's exported functions,
-to inspect configured and effective priors, to run prior-only outcome checks
-and explain that their interval excludes observation-level noise, and to turn a
-reviewed configuration into a reproducible R script.
+meridianR ships an [Agent Skill](https://agentskills.io) named `meridianr` that
+teaches coding assistants to build, check and script models with its exported
+functions. See [Using meridianR with coding assistants](https://roeh-marketing.github.io/meridianR/articles/coding-assistants.html)
+for what it covers and how to install it.
 
-[btw](https://posit-dev.github.io/btw/) finds the skill automatically in any
-session where meridianR is attached. To install it into a project for Claude
-Code or another assistant:
+## Python environment
 
-```r
-btw::btw_skill_install_package("meridianR", scope = ".claude/skills")
-```
-
-The skill's files are in `system.file("skills", "meridianr", package = "meridianR")`.
-It matches the installed version of meridianR, and the package tests check that
-every function it names is still exported.
-
-## Choosing the Python environment
-
-Meridian needs Python 3.11--3.13, and `install_meridian()` provisions it together
-with tested Meridian releases in the range **1.7.1 through 2.2.1** in the
-`r-meridian` virtual environment. It installs 2.2.1 by default. The boundary
-versions have passed the integration suite; intermediate releases are included
-in the supported range but are not individually listed in the test matrix yet.
-You can choose an exact version in this range with `meridian_version`. When
-Meridian is first imported, meridianR warns if the active environment holds a
-release outside this window.
-
-meridianR uses **Meridian's default backend**: JAX from Meridian 2.2 (where
-TensorFlow is deprecated upstream), TensorFlow before that.
-`use_backend("tensorflow")` or `use_backend("jax")` overrides it; call it
-before Meridian is first imported.
-
-`save_model()` writes Meridian's versioned schema format for `.binpb` /
-`.txtpb` paths (readable across Meridian versions) and the legacy pickle format
-for `.pkl` paths.
-
-reticulate can only bind **one** Python per R session, and an interpreter
-pinned by `RETICULATE_PYTHON` or your IDE takes precedence over meridianR's
-default. If another Python is initialized first you will see:
-
-```
-ERROR: The requested version of Python (...) cannot be used, as another version
-of Python (...) has already been initialized.
-```
-
-To fix it, point reticulate at `r-meridian` **before** anything else touches
-Python, then restart R:
-
-- In **RStudio**: Tools -> Global Options -> Python -> Select -> Virtual
-  Environments -> `r-meridian` (or set it per project), then restart the session.
-- In a **fresh session**, as the first line:
-
-  ```r
-  reticulate::use_virtualenv("r-meridian", required = TRUE)
-  library(meridianR)
-  ```
-
-meridianR warns at load time when `RETICULATE_PYTHON` points elsewhere.
-
-## Python warnings
-
-Meridian emits warnings through Python's `warnings` module, which normally print
-raw (file path, line number, and all). meridianR reroutes them so they appear as
-ordinary R warnings of class `meridian_python_warning` -- cli-formatted and
-silenceable with `suppressWarnings()`. To keep the raw Python output instead, set
-`options(meridianR.reformat_warnings = FALSE)` before first use.
+Meridian needs Python 3.11--3.13 and supports Meridian 1.7.1 through 2.2.1.
+In each session, run `reticulate::use_virtualenv("r-meridian", required = TRUE)`
+before anything else touches Python. See
+[Python environment and backends](https://roeh-marketing.github.io/meridianR/articles/python-setup.html) for version pinning,
+choosing a backend, fixing the "another version of Python has already been
+initialized" error, and how Meridian's Python warnings appear in R.
 
 ## Status
 

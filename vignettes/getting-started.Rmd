@@ -22,6 +22,10 @@ a Bayesian Marketing Mix Modeling (MMM) library. It wraps the Meridian Python
 package with [reticulate](https://rstudio.github.io/reticulate/), pairing
 faithful bindings to Meridian's objects with an idiomatic R layer.
 
+This vignette walks through one model from installation to a saved fit. Each
+step links to an article on the [package website](https://roeh-marketing.github.io/meridianR/)
+that covers it in more depth.
+
 ## Installation
 
 Meridian runs on Python (JAX or TensorFlow, with TensorFlow Probability).
@@ -50,7 +54,9 @@ meridian_version()
 meridianR uses Meridian's default compute backend: JAX from Meridian 2.2
 (where TensorFlow is deprecated), TensorFlow before that. Call
 `use_backend("tensorflow")` or `use_backend("jax")` before first use to choose
-one explicitly.
+one explicitly. [Python environment and backends](https://roeh-marketing.github.io/meridianR/articles/python-setup.html) covers
+version pinning, the "another version of Python has already been initialized"
+error, and how Meridian's Python warnings appear in R.
 
 ## Assemble input data
 
@@ -77,6 +83,8 @@ input
 
 If you only have spend (no impressions), omit `media` and spend is used as the
 media metric. For a national (single-geo) model, pass `national = TRUE`.
+[Mapping your data](https://roeh-marketing.github.io/meridianR/articles/data-input.html) covers KPI types and ROI units, reach
+and frequency, organic media and non-media treatments.
 
 For step-by-step control, use the fluent builder instead:
 
@@ -143,6 +151,12 @@ smaller number, e.g. `model_spec(knots = 10)`, or automatic knot selection with
 `model_spec(enable_aks = TRUE)` often fits faster and mixes better. Check
 `rhat_summary()` after fitting.
 
+Before fitting, it is worth checking what these priors imply. See
+`vignette("choosing-priors")`, [Prior checks before fitting](https://roeh-marketing.github.io/meridianR/articles/prior-checks.html),
+and the interactive [prior workbench](https://roeh-marketing.github.io/meridianR/articles/prior-workbench.html), which returns a
+configuration you can turn into a script
+([Configurations and reproducible scripts](https://roeh-marketing.github.io/meridianR/articles/configurations.html)).
+
 ## Fit the model
 
 Create the model, then draw from the prior and posterior. `fit()` does both:
@@ -159,6 +173,10 @@ summary(mmm)
 Sampling **modifies the model in place** (draws are stored on the model's ArviZ
 `inference_data`), so `sample_prior()`, `sample_posterior()`, and `fit()` all
 return the same model object.
+
+[Fitting, diagnostics and comparing scenarios](https://roeh-marketing.github.io/meridianR/articles/fit-and-compare.html) covers
+convergence checks, reading results, and fitting several prior scenarios side
+by side.
 
 ## Save and reload
 

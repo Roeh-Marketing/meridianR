@@ -1,0 +1,166 @@
+---
+title: "Configurations and reproducible scripts"
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  eval = FALSE
+)
+```
+
+A model setup is more than one `model_spec()`: there is the column mapping, the
+channel order, several candidate prior scenarios, and the settings for prior
+checks and fitting. A `meridian_config()` records all of that as plain R data.
+You can print it for review, save it as YAML or JSON, reopen it in the
+[prior workbench](prior-workbench.html), and turn it into a script that uses
+only exported meridianR functions. Building one needs no Python.
+
+## Build a configuration
+
+```{r}
+library(meridianR)
+
+cfg <- meridian_config(
+  kpi = "conversions", time = "week", geo = "region", population = "population",
+  channels = data.frame(
+    channel = c("TV", "Search"),
+    media   = c("tv_impressions", "search_clicks"),
+    spend   = c("tv_spend", "search_spend")
+  ),
+  controls = "price_index",
+  data_source = "package:sales",
+  scenarios = list(
+    default_priors = config_scenario(spec = list(max_lag = 8, knots = 10)),
+    informed_contribution = config_scenario(
+      spec = list(max_lag = 8, knots = 10, media_prior_type = "contribution"),
+      priors = list(
+        contribution_m = prior_beta(c(TV = 3, Search = 2), c(TV = 20, Search = 30))
+      ),
+      notes = "TV drives about 13% of conversions, Search about 6%"
+    )
+  ),
+  selected = "informed_contribution",
+  check = list(n_draws = 500, seed = 2025)
+)
+
+cfg   # readable summary for review
+```
+
+The pieces:
+
+- **`channels`** has one row per paid media channel. Its row order is the
+  channel order Meridian uses. Set `media` to `NA` to use spend as exposure.
+- **`scenarios`** is a named list of `config_scenario()`s. Each holds model
+  options (`spec`), priors and free-text `notes`. Use the notes to record where
+  the numbers came from.
+- **`selected`** names the scenario you intend to use.
+- **`check`** and **`fit`** hold the settings for prior checks
+  (`n_draws`, `seed`, `confidence_level`) and fitting (`n_chains`, `n_adapt`,
+  `n_burnin`, `n_keep`, `seed`).
+
+### Scenarios
+
+`config_scenario(spec = )` accepts `max_lag`, `adstock_decay_spec`,
+`hill_before_adstock`, `media_prior_type`, `rf_prior_type`, `knots`,
+`media_effects_dist`, `unique_sigma_for_each_geo`, `baseline_geo` and
+`enable_aks`. Leave an option out to keep Meridian's default.
+
+Name per-channel prior values by channel, as above. The configuration checks
+that the names match the channels, and the generated code puts the values in
+channel order, so a reordering can't swap them.
+
+When a belief arrives in words ("TV's share is probably 10 to 15%"), turn it
+into a prior, check its interval, and add it as a new scenario with a note:
+
+```{r}
+qbeta(c(0.05, 0.5, 0.95), 12, 80)
+#> [1] 0.07788594 0.12775396 0.19214397   # about 8% to 19%, median 13%
+
+cfg$scenarios$tv_10_to_15 <- config_scenario(
+  spec = list(max_lag = 8, knots = 10, media_prior_type = "contribution"),
+  priors = list(
+    contribution_m = prior_beta(c(TV = 12, Search = 2), c(TV = 80, Search = 30))
+  ),
+  notes = "Marketing team: TV drives 10 to 15% of conversions (Q3 planning review)"
+)
+```
+
+`prior_density()` gives the same check as a tidy data frame, and
+`plot_prior_density()` draws it.
+
+## Save and reload
+
+```{r}
+write_config(cfg, "mmm-config.yml")   # or .json
+cfg <- read_config("mmm-config.yml")
+```
+
+The file is plain text, so it belongs in version control next to the analysis:
+a diff shows exactly which prior changed and why.
+
+## Generate the script
+
+```{r}
+code <- config_code(cfg)                                # all scenarios
+config_code(cfg, scenarios = "informed_contribution")   # just one
+config_code(cfg, sections = c("data", "prior_check"))   # stop before fitting
+config_code(cfg, data_expr = "read.csv('data/panel.csv')")
+writeLines(code, "mmm.R")
+```
+
+The script:
+
+1. binds Python and loads the data,
+2. builds the input with `as_meridian_input()`,
+3. writes one `model_spec()` per scenario (a `variants` list when there are
+   several),
+4. runs prior checks: `prior_table(compare = TRUE)`, `sample_prior()`,
+   `prior_metrics()` and `plot_prior_predictive()`, with a comment explaining
+   that the interval represents uncertainty in the expected outcome across
+   prior parameter draws and excludes observation-level likelihood noise,
+5. fits each scenario and compares them.
+
+Generating the code, rather than writing the calls by hand, keeps the column
+mapping, channel order and prior values exact.
+
+To skip the script and get the selected scenario's model directly (unsampled):
+
+```{r}
+mmm <- config_model(cfg, sales)
+mmm <- config_model(cfg, sales, scenario = "default_priors")
+```
+
+## Configuration fields and the calls they become
+
+| Config field | Generated code |
+|---|---|
+| `data$source` `package:sales` / `file:<path>` / `object:<expr>` | `data <- meridianR::sales` / `read.csv("<path>")` / `data <- <expr>` |
+| `data$kpi`, `time`, `geo`, `population`, `controls`, `revenue_per_kpi`, `kpi_type`, `national` | Same-named arguments of `as_meridian_input()` |
+| `channels$channel`, `media`, `spend` | `media_channels`, `media`, `media_spend` |
+| `scenarios$<name>$spec$<option>` | `model_spec(<option> = ...)` |
+| `scenarios$<name>$priors$<field>` | `model_spec(prior = prior_distribution(<field> = prior_*(...)))` |
+| `check$n_draws`, `check$seed` | `sample_prior(mmm, n_draws = , seed = )`; also `fit(prior_draws = )` |
+| `check$confidence_level` | `confidence_level` in `prior_metrics()` and `plot_prior_predictive()` |
+| `fit$n_chains`, `n_adapt`, `n_burnin`, `n_keep`, `seed` | `fit()` arguments; the seed falls back to `check$seed` |
+
+## A workflow from configuration to fitted model
+
+1. Build the configuration in the [prior workbench](prior-workbench.html) or in
+   code, and print it. Confirm the channel mapping and the selected scenario.
+2. Save it with `write_config()` and commit it.
+3. Generate the script with `config_code()`. Add `data_expr` if the data come
+   from somewhere other than `data_source`, such as a file you uploaded to the
+   workbench.
+4. Run the prior-check section first and read the results (see
+   [Prior checks before fitting](prior-checks.html)), then the fitting section.
+5. To keep reviewing interactively, reopen it with
+   `run_prior_workbench(config = "mmm-config.yml")`.
+
+## What configurations don't cover yet
+
+Configurations cover paid media, controls and `revenue_per_kpi`. For reach and
+frequency, organic media or non-media treatments, write the
+`as_meridian_input()` call by hand (see [Mapping your data](data-input.html))
+and use the generated script as a starting point.

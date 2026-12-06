@@ -4,6 +4,29 @@ template:
     version: 5
     brand: _brand.yml
   light-switch: yes
+articles:
+- title: Get started
+  navbar: Get started
+  contents:
+  - getting-started
+  - articles/data-input
+- title: Building a model
+  navbar: Building a model
+  contents:
+  - articles/fit-and-compare
+  - analysis
+  - articles/configurations
+- title: Priors
+  navbar: Priors
+  contents:
+  - choosing-priors
+  - articles/prior-workbench
+  - articles/prior-checks
+- title: Setup
+  navbar: Setup
+  contents:
+  - articles/python-setup
+  - articles/coding-assistants
 reference:
 - title: Installation & environment
   desc: Provision Meridian's Python dependencies and select a backend.

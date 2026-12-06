@@ -13,3 +13,5 @@
 ^scripts$
 ^\.meridian-.*-env$
 ^\.uv-python$
+^vignettes/articles$
+^\.git$
