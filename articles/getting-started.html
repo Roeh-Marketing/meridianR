@@ -40,9 +40,27 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/analysis.html">Analyzing a fitted model</a></li>
-    <li><a class="dropdown-item" href="../articles/choosing-priors.html">Choosing priors</a></li>
+<li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Get started</h6></li>
     <li><a class="dropdown-item" href="../articles/getting-started.html">Getting started with meridianR</a></li>
+    <li><a class="dropdown-item" href="../articles/data-input.html">Mapping your data</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Building a model</h6></li>
+    <li><a class="dropdown-item" href="../articles/fit-and-compare.html">Fitting, diagnostics and comparing scenarios</a></li>
+    <li><a class="dropdown-item" href="../articles/analysis.html">Analyzing a fitted model</a></li>
+    <li><a class="dropdown-item" href="../articles/configurations.html">Configurations and reproducible scripts</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Priors</h6></li>
+    <li><a class="dropdown-item" href="../articles/choosing-priors.html">Choosing priors</a></li>
+    <li><a class="dropdown-item" href="../articles/prior-workbench.html">The prior workbench</a></li>
+    <li><a class="dropdown-item" href="../articles/prior-checks.html">Prior checks before fitting</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Full funnel</h6></li>
+    <li><a class="dropdown-item" href="../articles/full-funnel.html">Full-funnel models</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/python-setup.html">Python environment and backends</a></li>
+    <li><a class="dropdown-item" href="../articles/coding-assistants.html">Using meridianR with coding assistants</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -85,6 +103,9 @@
 Bayesian Marketing Mix Modeling (MMM) library. It wraps the Meridian
 Python package with <a href="https://rstudio.github.io/reticulate/" class="external-link">reticulate</a>, pairing
 faithful bindings to Meridian’s objects with an idiomatic R layer.</p>
+<p>This vignette walks through one model from installation to a saved
+fit. Each step links to an article on the <a href="https://roeh-marketing.github.io/meridianR/">package website</a>
+that covers it in more depth.</p>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
@@ -110,7 +131,10 @@ touches Python, then load the package:</p>
 2.2 (where TensorFlow is deprecated), TensorFlow before that. Call
 <code>use_backend("tensorflow")</code> or
 <code>use_backend("jax")</code> before first use to choose one
-explicitly.</p>
+explicitly. <a href="https://roeh-marketing.github.io/meridianR/articles/python-setup.html">Python
+environment and backends</a> covers version pinning, the “another
+version of Python has already been initialized” error, and how
+Meridian’s Python warnings appear in R.</p>
 </div>
 <div class="section level2">
 <h2 id="assemble-input-data">Assemble input data<a class="anchor" aria-label="anchor" href="#assemble-input-data"></a>
@@ -136,7 +160,9 @@ columns for the KPI, population, media spend, and any controls.
 <span><span class="va">input</span></span></code></pre></div>
 <p>If you only have spend (no impressions), omit <code>media</code> and
 spend is used as the media metric. For a national (single-geo) model,
-pass <code>national = TRUE</code>.</p>
+pass <code>national = TRUE</code>. <a href="https://roeh-marketing.github.io/meridianR/articles/data-input.html">Mapping
+your data</a> covers KPI types and ROI units, reach and frequency,
+organic media and non-media treatments.</p>
 <p>For step-by-step control, use the fluent builder instead:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">input</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/input_data_builder.html">input_data_builder</a></span><span class="op">(</span><span class="st">"non_revenue"</span>, geo <span class="op">=</span> <span class="st">"region"</span>, time <span class="op">=</span> <span class="st">"week"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -200,6 +226,12 @@ and can converge slowly. A smaller number,
 e.g. <code>model_spec(knots = 10)</code>, or automatic knot selection
 with <code>model_spec(enable_aks = TRUE)</code> often fits faster and
 mixes better. Check <code><a href="../reference/rhat_summary.html">rhat_summary()</a></code> after fitting.</p>
+<p>Before fitting, it is worth checking what these priors imply. See
+<code><a href="../articles/choosing-priors.html">vignette("choosing-priors")</a></code>, <a href="https://roeh-marketing.github.io/meridianR/articles/prior-checks.html">Prior
+checks before fitting</a>, and the interactive <a href="https://roeh-marketing.github.io/meridianR/articles/prior-workbench.html">prior
+workbench</a>, which returns a configuration you can turn into a script
+(<a href="https://roeh-marketing.github.io/meridianR/articles/configurations.html">Configurations
+and reproducible scripts</a>).</p>
 </div>
 <div class="section level2">
 <h2 id="fit-the-model">Fit the model<a class="anchor" aria-label="anchor" href="#fit-the-model"></a>
@@ -217,6 +249,12 @@ mixes better. Check <code><a href="../reference/rhat_summary.html">rhat_summary(
 stored on the model’s ArviZ <code>inference_data</code>), so
 <code><a href="../reference/sample_prior.html">sample_prior()</a></code>, <code><a href="../reference/sample_prior.html">sample_posterior()</a></code>, and
 <code><a href="https://generics.r-lib.org/reference/fit.html" class="external-link">fit()</a></code> all return the same model object.</p>
+<p><a href="https://roeh-marketing.github.io/meridianR/articles/fit-and-compare.html">Fitting,
+diagnostics and comparing scenarios</a> covers convergence checks,
+reading results, and fitting several prior scenarios side by side. When
+a brand metric such as branded search carries part of upper-funnel
+media’s effect, see <a href="https://roeh-marketing.github.io/meridianR/articles/full-funnel.html">Full-funnel
+models</a>.</p>
 </div>
 <div class="section level2">
 <h2 id="save-and-reload">Save and reload<a class="anchor" aria-label="anchor" href="#save-and-reload"></a>

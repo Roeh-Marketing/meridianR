@@ -43,9 +43,27 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="articles/analysis.html">Analyzing a fitted model</a></li>
-    <li><a class="dropdown-item" href="articles/choosing-priors.html">Choosing priors</a></li>
+<li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Get started</h6></li>
     <li><a class="dropdown-item" href="articles/getting-started.html">Getting started with meridianR</a></li>
+    <li><a class="dropdown-item" href="articles/data-input.html">Mapping your data</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Building a model</h6></li>
+    <li><a class="dropdown-item" href="articles/fit-and-compare.html">Fitting, diagnostics and comparing scenarios</a></li>
+    <li><a class="dropdown-item" href="articles/analysis.html">Analyzing a fitted model</a></li>
+    <li><a class="dropdown-item" href="articles/configurations.html">Configurations and reproducible scripts</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Priors</h6></li>
+    <li><a class="dropdown-item" href="articles/choosing-priors.html">Choosing priors</a></li>
+    <li><a class="dropdown-item" href="articles/prior-workbench.html">The prior workbench</a></li>
+    <li><a class="dropdown-item" href="articles/prior-checks.html">Prior checks before fitting</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Full funnel</h6></li>
+    <li><a class="dropdown-item" href="articles/full-funnel.html">Full-funnel models</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="articles/python-setup.html">Python environment and backends</a></li>
+    <li><a class="dropdown-item" href="articles/coding-assistants.html">Using meridianR with coding assistants</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="news/index.html">Changelog</a></li>
@@ -147,43 +165,18 @@
 <p>To explore priors interactively, launch the optional Shiny workbench (it needs <code>shiny</code> and <code>bslib</code>):</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cfg</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/run_prior_workbench.html">run_prior_workbench</a></span><span class="op">(</span>learn <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-<p>It maps your data (or the simulated <code>sales</code> data), edits the model options and paid-media priors, draws the curves they allow, runs the prior checks, and compares saved scenarios, all without MCMC. Learn mode explains each step and, with <code>sales</code>, marks the values used to simulate the data. <strong>Done</strong> returns a <code><a href="reference/meridian_config.html">meridian_config()</a></code>, so <code>config_code(cfg)</code> gives the script and <code>run_prior_workbench(config = cfg)</code> reopens it. See <code><a href="articles/choosing-priors.html">vignette("choosing-priors")</a></code> for the same workflow in code.</p>
+<p>It maps your data (or the simulated <code>sales</code> data), edits the model options and paid-media priors, draws the curves they allow, runs the prior checks, and compares saved scenarios, all without MCMC. Learn mode explains each step and, with <code>sales</code>, marks the values used to simulate the data. <strong>Done</strong> returns a <code><a href="reference/meridian_config.html">meridian_config()</a></code>, so <code>config_code(cfg)</code> gives the script and <code>run_prior_workbench(config = cfg)</code> reopens it. See <a href="https://roeh-marketing.github.io/meridianR/articles/prior-workbench.html">The prior workbench</a> for a tour, and <code><a href="articles/choosing-priors.html">vignette("choosing-priors")</a></code> for the same workflow in code.</p>
 <p>For a full-funnel (two-stage) model, where a mediator such as branded search carries part of upper-funnel media’s effect, start it with <code>run_prior_workbench(funnel = TRUE)</code>. Each stage gets its own priors, Stage 2 adds the mediator’s carryover and effect, and the prior check splits each channel’s prior ROI into the part through the mediator and the rest. <strong>Done</strong> returns a <code><a href="reference/funnel_config.html">funnel_config()</a></code>.</p>
 </div>
 <div class="section level2">
 <h2 id="using-meridianr-with-coding-assistants">Using meridianR with coding assistants<a class="anchor" aria-label="anchor" href="#using-meridianr-with-coding-assistants"></a>
 </h2>
-<p>meridianR ships an <a href="https://agentskills.io" class="external-link">Agent Skill</a> named <code>meridianr</code>. It teaches coding assistants to build models with meridianR’s exported functions, to inspect configured and effective priors, to run prior-only outcome checks and explain that their interval excludes observation-level noise, and to turn a reviewed configuration into a reproducible R script.</p>
-<p><a href="https://posit-dev.github.io/btw/" class="external-link">btw</a> finds the skill automatically in any session where meridianR is attached. To install it into a project for Claude Code or another assistant:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">btw</span><span class="fu">::</span><span class="fu">btw_skill_install_package</span><span class="op">(</span><span class="st">"meridianR"</span>, scope <span class="op">=</span> <span class="st">".claude/skills"</span><span class="op">)</span></span></code></pre></div>
-<p>The skill’s files are in <code>system.file("skills", "meridianr", package = "meridianR")</code>. It matches the installed version of meridianR, and the package tests check that every function it names is still exported.</p>
+<p>meridianR ships an <a href="https://agentskills.io" class="external-link">Agent Skill</a> named <code>meridianr</code> that teaches coding assistants to build, check and script models with its exported functions. See <a href="https://roeh-marketing.github.io/meridianR/articles/coding-assistants.html">Using meridianR with coding assistants</a> for what it covers and how to install it.</p>
 </div>
 <div class="section level2">
-<h2 id="choosing-the-python-environment">Choosing the Python environment<a class="anchor" aria-label="anchor" href="#choosing-the-python-environment"></a>
+<h2 id="python-environment">Python environment<a class="anchor" aria-label="anchor" href="#python-environment"></a>
 </h2>
-<p>Meridian needs Python 3.11–3.13, and <code><a href="reference/install_meridian.html">install_meridian()</a></code> provisions it together with tested Meridian releases in the range <strong>1.7.1 through 2.2.1</strong> in the <code>r-meridian</code> virtual environment. It installs 2.2.1 by default. The boundary versions have passed the integration suite; intermediate releases are included in the supported range but are not individually listed in the test matrix yet. You can choose an exact version in this range with <code>meridian_version</code>. When Meridian is first imported, meridianR warns if the active environment holds a release outside this window.</p>
-<p>meridianR uses <strong>Meridian’s default backend</strong>: JAX from Meridian 2.2 (where TensorFlow is deprecated upstream), TensorFlow before that. <code>use_backend("tensorflow")</code> or <code>use_backend("jax")</code> overrides it; call it before Meridian is first imported.</p>
-<p><code><a href="reference/save_model.html">save_model()</a></code> writes Meridian’s versioned schema format for <code>.binpb</code> / <code>.txtpb</code> paths (readable across Meridian versions) and the legacy pickle format for <code>.pkl</code> paths.</p>
-<p>reticulate can only bind <strong>one</strong> Python per R session, and an interpreter pinned by <code>RETICULATE_PYTHON</code> or your IDE takes precedence over meridianR’s default. If another Python is initialized first you will see:</p>
-<pre><code>ERROR: The requested version of Python (...) cannot be used, as another version
-of Python (...) has already been initialized.</code></pre>
-<p>To fix it, point reticulate at <code>r-meridian</code> <strong>before</strong> anything else touches Python, then restart R:</p>
-<ul>
-<li><p>In <strong>RStudio</strong>: Tools -&gt; Global Options -&gt; Python -&gt; Select -&gt; Virtual Environments -&gt; <code>r-meridian</code> (or set it per project), then restart the session.</p></li>
-<li>
-<p>In a <strong>fresh session</strong>, as the first line:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">reticulate</span><span class="fu">::</span><span class="fu"><a href="https://rstudio.github.io/reticulate/reference/use_python.html" class="external-link">use_virtualenv</a></span><span class="op">(</span><span class="st">"r-meridian"</span>, required <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/Roeh-Marketing/meridianR" class="external-link">meridianR</a></span><span class="op">)</span></span></code></pre></div>
-</li>
-</ul>
-<p>meridianR warns at load time when <code>RETICULATE_PYTHON</code> points elsewhere.</p>
-</div>
-<div class="section level2">
-<h2 id="python-warnings">Python warnings<a class="anchor" aria-label="anchor" href="#python-warnings"></a>
-</h2>
-<p>Meridian emits warnings through Python’s <code>warnings</code> module, which normally print raw (file path, line number, and all). meridianR reroutes them so they appear as ordinary R warnings of class <code>meridian_python_warning</code> – cli-formatted and silenceable with <code><a href="https://rdrr.io/r/base/warning.html" class="external-link">suppressWarnings()</a></code>. To keep the raw Python output instead, set <code>options(meridianR.reformat_warnings = FALSE)</code> before first use.</p>
+<p>Meridian needs Python 3.11–3.13 and supports Meridian 1.7.1 through 2.2.1. In each session, run <code>reticulate::use_virtualenv("r-meridian", required = TRUE)</code> before anything else touches Python. See <a href="https://roeh-marketing.github.io/meridianR/articles/python-setup.html">Python environment and backends</a> for version pinning, choosing a backend, fixing the “another version of Python has already been initialized” error, and how Meridian’s Python warnings appear in R.</p>
 </div>
 <div class="section level2">
 <h2 id="status">Status<a class="anchor" aria-label="anchor" href="#status"></a>
