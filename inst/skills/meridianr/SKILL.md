@@ -1,6 +1,6 @@
 ---
 name: meridianr
-description: Build, configure and check Google Meridian marketing mix models (MMM) from R with the meridianR package. Use when writing or reviewing R code that calls meridianR or Meridian through reticulate, including mapping a geo-by-time data frame with as_meridian_input(), choosing priors with prior_distribution() and the prior_*() constructors, setting model_spec() options (adstock, Hill saturation, media_prior_type, knots), inspecting configured or effective priors with prior_table(), running prior-only checks with sample_prior(), prior_predictive() and plot_prior_predictive() before any MCMC, explaining what a prior predictive interval does and does not include, fitting models and comparing prior scenarios, or turning a configuration reviewed in run_prior_workbench() (which returns a meridian_config) into a reproducible R script.
+description: Build, configure and check Google Meridian marketing mix models (MMM) from R with the meridianR package. Use when writing or reviewing R code that calls meridianR or Meridian through reticulate, including mapping a geo-by-time data frame with as_meridian_input(), choosing priors with prior_distribution() and the prior_*() constructors, setting model_spec() options (adstock, Hill saturation, media_prior_type, knots), inspecting configured or effective priors with prior_table(), running prior-only checks with sample_prior(), prior_predictive() and plot_prior_predictive() before any MCMC, explaining what a prior predictive interval does and does not include, fitting models and comparing prior scenarios, or turning a configuration reviewed in run_prior_workbench() (which returns a meridian_config) into a reproducible R script. Also full-funnel (two-stage) models with a mediator such as branded search, using funnel_config() and the indirect/remaining ROI split from full_funnel_analyzer().
 license: MIT
 compatibility: Requires the meridianR R package with Python 3.11-3.13 and Google Meridian 1.7.1-2.2.1 (install_meridian() provisions both). Examples use the simulated sales data bundled with meridianR.
 metadata:
@@ -40,6 +40,10 @@ R; Meridian runs the model in Python.
    is in channel-median media units.
 7. **Mind the version.** Supported Meridian releases are 1.7.1 to 2.2.1. Check
    `meridian_version()` when behavior differs from these notes.
+8. **Full funnel needs paired stages.** `full_funnel_analyzer()` needs
+   Meridian 2.2 or later and both stages fitted with the same chains and draws.
+   Set the mediator's `contribution_om` prior explicitly: Meridian's default
+   says it drives about 1% of the KPI.
 
 ## Topics
 
@@ -54,6 +58,7 @@ R; Meridian runs the model in Python.
 | Fit, diagnose, and compare prior scenarios | [references/fit-and-compare.md](references/fit-and-compare.md) |
 | Record scenarios as a configuration and turn it into a script | [references/config-to-code.md](references/config-to-code.md) |
 | Use the workbench app, or work from the configuration it returns | [references/workbench.md](references/workbench.md) |
+| Model a mediator such as branded search in two stages and split ROI into indirect and remaining parts | [references/full-funnel.md](references/full-funnel.md) |
 
 ## Minimal workflow
 

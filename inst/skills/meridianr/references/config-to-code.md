@@ -41,11 +41,41 @@ cfg <- read_config("mmm-config.yml")
   names match the channels, and the code puts the values in channel order.
 - `config_scenario(spec = )` accepts `max_lag`, `adstock_decay_spec`,
   `hill_before_adstock`, `media_prior_type`, `rf_prior_type`, `knots`,
-  `media_effects_dist`, `unique_sigma_for_each_geo`, `baseline_geo` and
-  `enable_aks`. Leave an option out to keep Meridian's default.
-- Version 1 covers paid media, controls and `revenue_per_kpi`. For reach and
-  frequency, organic media or non-media treatments, write the
+  `media_effects_dist`, `unique_sigma_for_each_geo`, `baseline_geo`,
+  `enable_aks`, `saturation_spec` (`"hill"`, `"none"` or per channel),
+  `organic_media_prior_type` and `population_scaled_controls`. Leave an option
+  out to keep Meridian's default.
+- Configurations cover paid media, organic media (`organic_media =`, named by
+  column; their priors are the `*_om` fields), controls and `revenue_per_kpi`.
+  For reach and frequency or non-media treatments, write the
   `as_meridian_input()` call by hand.
+- Files are schema version 2; version 1 files still read.
+
+## Full-funnel configurations
+
+`funnel_config()` records a two-stage setup: the mediator column, the paid
+channels, the Stage 1 channels (`mediator_channels`), controls for each stage,
+and `funnel_scenario()`s holding one `config_scenario()` per stage. The
+mediator is organic media with a linear effect in Stage 2, set automatically.
+`check` and `fit` are shared, because the analysis pairs the stages' draws.
+
+```r
+ff_cfg <- funnel_config(
+  kpi = "conversions", mediator = "bgqv", time = "week", geo = "geo",
+  channels = data.frame(channel = c("Video", "Search"), spend = c("video_spend", "search_spend")),
+  mediator_channels = "Video",
+  scenarios = list(base = funnel_scenario(
+    kpi = config_scenario(priors = list(contribution_om = prior_beta(3, 7)))
+  ))
+)
+write_config(ff_cfg, "full-funnel.yml")   # read_config() returns a funnel_config again
+config_code(ff_cfg)                       # both stages, checks, fits, full_funnel_roi()
+config_model(ff_cfg, funnel_sales)        # list(mediator = , kpi = )
+```
+
+Per-channel Stage 1 priors are named by the Stage 1 channels only. Errors say
+which stage is invalid. See `full-funnel.md` for the priors that matter and how
+to explain the results.
 
 ## Generate the script
 

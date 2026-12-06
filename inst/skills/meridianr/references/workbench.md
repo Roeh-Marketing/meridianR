@@ -7,6 +7,7 @@ cfg <- run_prior_workbench()                         # simulated sales data
 cfg <- run_prior_workbench(data = my_df)             # any long-format data frame
 cfg <- run_prior_workbench(learn = TRUE)             # with explanations
 cfg <- run_prior_workbench(config = "mmm-config.yml") # continue a saved setup
+ff  <- run_prior_workbench(funnel = TRUE)            # full funnel, on funnel_sales
 ```
 
 - A local Shiny app (it needs `shiny` and `bslib`). It never runs MCMC.
@@ -35,6 +36,29 @@ cfg <- run_prior_workbench(config = "mmm-config.yml") # continue a saved setup
 - **Learn mode** explains each tab. With `sales` it marks the simulation values.
   Only the adstock rate is directly comparable, and only under geometric decay.
 
+## Full-funnel mode
+
+Started with `funnel = TRUE`, a `funnel_config()`, or "Full funnel" on the Data
+tab (data with a column such as `bgqv` starts in it). See `full-funnel.md` for
+the model itself.
+
+- **Data:** also the mediator column, the Stage 1 channels (the upper-funnel
+  channels that drive the mediator) and the Stage 1 controls.
+- **Priors:** a stage switch above the steps. Stage 1 edits the mediator model,
+  Stage 2 the KPI model; each keeps its own options and priors. Stage 2 adds a
+  **3b Mediator** step: `organic_media_prior_type`, `alpha_om` and
+  `contribution_om` (or `beta_om`), next to `plot_implied_funnel_adstock()`.
+  The mediator's linear effect is set automatically.
+- **Prior check:** both stages, each with its own metrics, outcome check and
+  effective priors, plus the prior ROI split into indirect, remaining and total
+  (`full_funnel_roi(use_posterior = FALSE)`, Meridian 2.2 or later).
+- **Compare:** a stage switch for the Priors, Carryover, Saturation, Prior check
+  and Table views, and a **Compounded carryover** view.
+- **Done** returns a `funnel_config()` whose scenarios are `funnel_scenario()`s.
+  Switching the model type in the app starts a fresh scenario list.
+- **Learn mode** with `funnel_sales` marks the simulation values for each stage
+  and the mediator (`alpha_om` 0.3, a 27% share of conversions).
+
 ## Turning the result into a project script
 
 The returned configuration is the reviewed setup. Don't retype it:
@@ -55,8 +79,12 @@ know where that file lives.
   geo models that is one knot per period, so suggest a value such as 10 and say
   why.
 - When the user describes changes in words ("make TV's share 10 to 15%"), add a
-  scenario to the configuration with `config_scenario()`, so the app and the
-  script stay in step. Show the new prior's interval (`prior_density()` or
-  `qbeta()`) and record where the numbers came from in `notes`.
-- For reach and frequency, organic media or non-media treatments, which
-  configurations don't cover yet, write the `as_meridian_input()` call by hand.
+  scenario to the configuration with `config_scenario()` (or, for a full
+  funnel, `funnel_scenario()` with one per stage), so the app and the script
+  stay in step. Show the new prior's interval (`prior_density()` or `qbeta()`)
+  and record where the numbers came from in `notes`.
+- For a full-funnel configuration the script fits both stages with the same
+  chains and draws and ends with `full_funnel_roi()`. Run Stage 1's
+  `rhat_summary()` before trusting the split.
+- For reach and frequency or non-media treatments, which configurations don't
+  cover yet, write the `as_meridian_input()` call by hand.

@@ -53,6 +53,10 @@ Initial development release (data and modeling core).
   and splits each channel's prior ROI into indirect and remaining parts;
   Compare shows either stage and the compounded carryover. Done returns a
   `funnel_config()`. Learn mode marks the simulation truth for `funnel_sales`.
+* The bundled `meridianr` agent skill covers full-funnel models: a new
+  `references/full-funnel.md` (when to use one, `funnel_config()`, the priors
+  that matter, checking, fitting and explaining the indirect and remaining
+  ROI split), the workbench's full-funnel mode, and funnel configurations.
 * `full_funnel_roi()` and `full_funnel_incremental()` gain
   `use_posterior = FALSE`, for the decomposition implied by prior draws
   before any MCMC.
