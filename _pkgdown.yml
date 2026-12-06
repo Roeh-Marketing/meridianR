@@ -13,6 +13,7 @@ articles:
 - title: Building a model
   navbar: Building a model
   contents:
+  - articles/causal-maps
   - articles/fit-and-compare
   - analysis
   - articles/configurations
@@ -79,6 +80,10 @@ reference:
   - model_draws
   - plot_prior_posterior
   - run_prior_workbench
+- title: Causal maps
+  desc: Write down causal assumptions as a DAG and check which controls the model should include.
+  contents:
+  - mmm_dag
 - title: Configurations
   desc: Record prior scenarios, save them, and generate reproducible code.
   contents:

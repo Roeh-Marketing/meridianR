@@ -17,6 +17,12 @@ through brand search?" or "is Search over-credited?", suggest a full funnel.
 If Stage 1 finds little effect of the upper-funnel channels on the mediator, a
 single-stage model may be more reliable.
 
+`mmm_dag()` and `check_controls()` show the conflict formally: with the mediator
+as a control, the upper-funnel channel's total effect is flagged (the mediator
+is a bad control); without it, the lower-funnel channel is flagged (the
+mediator is a missing confounder). With a `funnel_config()`, each stage's
+controls check out. See `data-input.md`.
+
 Meridian's approach fits two models:
 
 | Stage | KPI | Treatments | Controls |

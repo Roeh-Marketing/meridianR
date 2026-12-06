@@ -48,6 +48,36 @@ input  # print to check channels, geos, and time range
   then also replaces the default ROI prior; see `inspect-priors.md`. A
   contribution prior is often easier to set for such a KPI; see `priors.md`.
 
+## Choose controls with a causal map
+
+Don't add every available column as a control. A control that **confounds** a
+channel (drives both its spend and the KPI) belongs in the model. A
+**mediator** (caused by the channel, such as site visits) or a **collider**
+biases the channel's effect. When the user asks which controls to include,
+write the assumptions as a DAG and check them (needs the dagitty package):
+
+```r
+dag <- mmm_dag(
+  kpi = "conversions", channels = c("TV", "Search"), controls = "price_index",
+  TV ~ time, Search ~ time        # spend follows the season
+)
+check_controls(dag)               # valid / bad_controls / missing per channel
+check_controls(dag, controls = c("price_index", "site_visits"))  # what-if
+dagitty::adjustmentSets(dag, exposure = "TV", outcome = "conversions")
+```
+
+- A Meridian model conditions on every other channel, the controls, organic
+  media and the time baseline (`time`, absorbed by the knots), so
+  `check_controls()` checks that whole set per channel.
+- Pass a `meridian_config()` or `funnel_config()` as the first argument to take
+  the roles from it, and add only the assumptions as formulas. Mark unobserved
+  causes with `latent =`.
+- Ask the user for the arrows; don't invent them. Present the DAG as an
+  assumption, and test its implications with `dagitty::localTests()` on
+  per-capita data, noting that weekly autocorrelation makes the p-values rough.
+- A variable that is a mediator for one channel and a confounder for another
+  (branded search) can't be handled by one regression: see `full-funnel.md`.
+
 ## Other channel types
 
 | Argument(s) | Meaning |

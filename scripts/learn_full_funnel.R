@@ -25,7 +25,8 @@
 #
 #  What you will see:
 #    1. Simulated data (funnel_sales) where the true direct and indirect
-#       effects are known
+#       effects are known, and its causal map: why no single set of controls
+#       works for every channel
 #    2. Why single-stage models are biased here
 #    3. Stage 1: brand media -> branded search
 #    4. Stage 2: all media + branded search -> conversions
@@ -106,12 +107,81 @@ ggplot(stats::aggregate(cbind(bgqv, conversions) ~ week, funnel, sum),
        subtitle = "Rises during Video flights, with carryover", x = NULL, y = "bGQV")
 
 
+# ---- 1b. The causal map ----------------------------------------------------------
+#
+# Write the assumptions down as a DAG (needs dagitty and ggdag:
+# install.packages(c("dagitty", "ggdag"))). For funnel_sales they are true by
+# construction:
+#   * Video drives brand search (bgqv) and, a little, conversions directly;
+#   * bgqv drives conversions;
+#   * brand "news" (unobserved) drives bgqv AND Search spend, because brand-term
+#     bids follow brand interest;
+#   * generic category search drives bgqv, Search spend and conversions;
+#   * time (trend, season) drives generic search and conversions.
+
+dag <- mmm_dag(
+  kpi = "conversions", channels = c("Video", "Search", "Social"), controls = "generic_gqv",
+  mediator = "bgqv", mediator_channels = "Video", mediator_controls = "generic_gqv",
+  bgqv ~ brand_news, Search ~ brand_news + generic_gqv, generic_gqv ~ time,
+  latent = "brand_news"
+)
+ggdag::ggdag(dag, text = FALSE, use_labels = "name") + ggdag::theme_dag()
+
+# A DAG is an assumption, but it has testable consequences: pairs of variables
+# it says are independent (given others). Test them on per-capita data. Weekly
+# data are autocorrelated, so treat the p-values as rough.
+per_capita <- with(funnel, data.frame(
+  Video = video_spend / population, Search = search_spend / population,
+  Social = social_spend / population, bgqv = bgqv / population,
+  generic_gqv = generic_gqv / population, conversions = conversions / population,
+  time = as.numeric(week)
+))
+dagitty::localTests(dag, per_capita, type = "cis")   # nothing rejected
+
+# The usual single-stage view treats brand search as just another control,
+# with no arrow from Video. The data reject that map: it says Video and bgqv
+# are independent, and they are clearly not (p-value around 1e-18).
+as_control <- mmm_dag(
+  kpi = "conversions", channels = c("Video", "Search", "Social"), controls = c("generic_gqv", "bgqv"),
+  bgqv ~ brand_news + generic_gqv + time, Search ~ brand_news + generic_gqv, generic_gqv ~ time,
+  latent = "brand_news"
+)
+dagitty::localTests(as_control, per_capita, type = "cis")
+# Tests can only reject a map. Weak arrows (Search spend following category
+# interest, here) are often too faint to detect; keep them if you believe them.
+
+# Now the key question: which controls does each channel's effect need?
+dagitty::adjustmentSets(dag, exposure = "Video", outcome = "conversions")
+dagitty::adjustmentSets(dag, exposure = "Search", outcome = "conversions")
+# Video's TOTAL effect must NOT adjust for bgqv: it is the path Video works
+# through (a mediator). Search's effect MUST adjust for bgqv: brand interest
+# drives both Search spend and conversions (a confounder), and because bgqv is
+# also caused by Video, Video must be in the model too.
+#
+# A single-stage MMM is one regression, so it can't do both. check_controls()
+# shows it for the two single-stage models fitted in section 2:
+single <- mmm_dag(
+  kpi = "conversions", channels = c("Video", "Search", "Social"), controls = c("generic_gqv", "bgqv"),
+  bgqv ~ Video + brand_news + generic_gqv + time, Search ~ brand_news + generic_gqv,
+  generic_gqv ~ time, latent = "brand_news"
+)
+check_controls(single, controls = "generic_gqv")            # model A: Search biased
+check_controls(single, controls = c("generic_gqv", "bgqv"))  # model B: Video biased
+
+# The full funnel splits the question in two. Stage 1 asks for Video's total
+# effect on bgqv; Stage 2 conditions on bgqv and asks for the other channels'
+# total effects and Video's DIRECT effect. Every one is identified:
+check_controls(dag)
+
+
 # ---- 2. Why a single-stage model is biased here -------------------------------
 #
 # Two tempting single-stage models:
 #   A) ignore brand search entirely
 #   B) include brand search as a control
-# Fit both and compare Video's ROI with the truth.
+# Section 1b's causal map predicts the failure of each: A leaves Search
+# confounded by brand interest, B blocks the path Video works through. Fit
+# both and compare Video's ROI with the truth.
 
 common_input <- function(data, kpi, ..., media = c("video_impressions", "search_clicks", "social_impressions"),
                          spend_cols = c("video_spend", "search_spend", "social_spend"),

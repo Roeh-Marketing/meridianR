@@ -50,7 +50,7 @@ R; Meridian runs the model in Python.
 | Task | Read |
 |---|---|
 | Install Meridian, bind Python, choose a backend, versions, warnings | [references/setup.md](references/setup.md) |
-| Map a data frame into Meridian input data | [references/data-input.md](references/data-input.md) |
+| Map a data frame into Meridian input data, and choose controls with a causal map | [references/data-input.md](references/data-input.md) |
 | Choose priors and model options (adstock, Hill, knots, prior types) | [references/priors.md](references/priors.md) |
 | See which priors the model will actually use, and why they can differ | [references/inspect-priors.md](references/inspect-priors.md) |
 | Picture adstock and Hill priors as curves, without Python | [references/curves.md](references/curves.md) |
