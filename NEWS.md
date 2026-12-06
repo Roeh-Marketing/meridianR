@@ -34,6 +34,22 @@ Initial development release (data and modeling core).
 * New `scripts/learn_full_funnel.R`: a guided tour of Meridian's two-stage
   full-funnel model (brand media -> branded search -> conversions) on
   simulated data with known direct and indirect effects.
+* New `funnel_config()` and `funnel_scenario()` record a two-stage
+  full-funnel setup (mediator model and KPI model) with paired scenarios.
+  `config_model()` builds both stages, `config_code()` writes a script that
+  checks, fits and decomposes ROI with `full_funnel_analyzer()`, and
+  `write_config()`/`read_config()` save them. The mediator's effect in the KPI
+  stage is made linear automatically, as Meridian's full-funnel analysis needs.
+* `meridian_config()` supports organic media (`organic_media =`), and
+  scenarios accept `saturation_spec`, `organic_media_prior_type` and
+  `population_scaled_controls`. Configuration files are now schema version 2;
+  version 1 files still read.
+* New `implied_funnel_adstock()` and `plot_implied_funnel_adstock()` show the
+  compounded carryover of the indirect path (Stage 1 `alpha_m` convolved with
+  Stage 2 `alpha_om`) from priors, without Python.
+* New dataset `funnel_sales`: simulated weekly data with branded search as a
+  mediator, with the true direct and indirect effects attached.
+  `scripts/learn_full_funnel.R` now uses it.
 * `plot_prior_predictive()` also accepts the output of `prior_predictive()`,
   so the check can be computed once and plotted without Python.
 * **Breaking:** the `prior_*()` constructors now return a pure-R

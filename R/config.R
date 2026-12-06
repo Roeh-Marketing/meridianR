@@ -2,12 +2,13 @@
 # more prior scenarios, and prior-check / fit settings. Pure R; only
 # config_model() needs Python.
 
-config_schema_version <- 1L
+config_schema_version <- 2L
 
 spec_fields <- c(
   "max_lag", "adstock_decay_spec", "hill_before_adstock", "media_prior_type",
   "rf_prior_type", "knots", "media_effects_dist", "unique_sigma_for_each_geo",
-  "baseline_geo", "enable_aks"
+  "baseline_geo", "enable_aks", "saturation_spec", "organic_media_prior_type",
+  "population_scaled_controls"
 )
 prior_types <- c("roi", "mroi", "contribution", "coefficient")
 
@@ -26,13 +27,16 @@ is_whole <- function(x, min = 0) {
 #'   `adstock_decay_spec` (`"geometric"`, `"binomial"`, or a named list by
 #'   channel), `hill_before_adstock`, `media_prior_type`, `rf_prior_type`,
 #'   `knots`, `media_effects_dist`, `unique_sigma_for_each_geo`,
-#'   `baseline_geo`, and `enable_aks`. Options you leave out use Meridian's
-#'   defaults.
+#'   `baseline_geo`, `enable_aks`, `saturation_spec` (`"hill"`, `"none"`, or a
+#'   named list by channel), `organic_media_prior_type` (`"contribution"` or
+#'   `"coefficient"`), and `population_scaled_controls` (control column names).
+#'   Options you leave out use Meridian's defaults.
 #' @param priors A named list of priors from the `prior_*()` constructors,
 #'   named by prior field (see [prior_fields()]). Per-channel paid-media priors
 #'   take one value per channel; name the values by channel (for example
 #'   `prior_beta(c(TV = 3, Search = 2), c(TV = 20, Search = 30))`) to make the
-#'   mapping explicit.
+#'   mapping explicit. Per-channel organic-media priors (`*_om`) work the same
+#'   way, named by organic-media column.
 #' @param notes Optional free-text description.
 #'
 #' @return A `meridian_config_scenario` object.
@@ -94,6 +98,32 @@ normalize_spec <- function(spec, call = rlang::caller_env()) {
           cli::cli_abort("{.arg {nm}} must be one of {.val {prior_types}}.", call = call)
         }
         v
+      },
+      organic_media_prior_type = {
+        if (!is_string(v) || !v %in% c("contribution", "coefficient")) {
+          cli::cli_abort("{.arg organic_media_prior_type} must be {.val contribution} or {.val coefficient}.", call = call)
+        }
+        v
+      },
+      saturation_spec = {
+        if (is.list(v) || length(v) > 1L) {
+          v <- as.list(v)
+          if (is.null(names(v)) || any(!nzchar(names(v)))) {
+            cli::cli_abort("A per-channel {.arg saturation_spec} must be named by channel.", call = call)
+          }
+        }
+        vals <- unlist(v, use.names = FALSE)
+        if (!is.character(vals) || !all(vals %in% c("hill", "none"))) {
+          cli::cli_abort("{.arg saturation_spec} must be {.val hill} or {.val none}.", call = call)
+        }
+        if (is.list(v)) lapply(v, as.character) else v
+      },
+      population_scaled_controls = {
+        vals <- unlist(v, use.names = FALSE)
+        if (!is.character(vals) || !length(vals) || anyNA(vals) || any(!nzchar(vals))) {
+          cli::cli_abort("{.arg population_scaled_controls} must be control column names.", call = call)
+        }
+        unname(vals)
       },
       media_effects_dist = {
         if (!is_string(v) || !v %in% c("log_normal", "normal")) {
@@ -161,14 +191,18 @@ normalize_settings <- function(x, defaults, integers, arg, call = rlang::caller_
 #' with [config_code()]. [run_prior_workbench()] returns one.
 #'
 #' This version covers paid media channels (with optional execution metrics),
-#' controls, and `revenue_per_kpi`. Use [as_meridian_input()] directly for
-#' reach and frequency, organic media, or non-media treatments.
+#' organic media, controls, and `revenue_per_kpi`. Use [as_meridian_input()]
+#' directly for reach and frequency or non-media treatments. For a two-stage
+#' full-funnel setup, see [funnel_config()].
 #'
 #' @param kpi,time,geo,population Column names, as in [as_meridian_input()].
 #' @param channels A data frame with one row per paid media channel and columns
 #'   `channel` (label), `spend` (spend column), and optionally `media` (the
 #'   execution metric column, such as impressions; `NA` uses spend). Row order
 #'   is the channel order Meridian uses.
+#' @param organic_media Optional character vector of organic-media columns
+#'   (for example branded search volume). Meridian names organic channels by
+#'   their column.
 #' @param controls,revenue_per_kpi,kpi_type,national As in [as_meridian_input()].
 #' @param data_source Optional note on where the data came from, used by
 #'   [config_code()]: `"package:sales"`, `"file:<path>"`, or `"object:<R
@@ -212,6 +246,7 @@ meridian_config <- function(kpi,
                             geo = "geo",
                             population = "population",
                             controls = NULL,
+                            organic_media = NULL,
                             revenue_per_kpi = NULL,
                             kpi_type = c("non_revenue", "revenue"),
                             national = FALSE,
@@ -231,12 +266,21 @@ meridian_config <- function(kpi,
     cli::cli_abort("{.arg controls} must be a character vector of column names.")
   }
   if (!length(controls)) controls <- NULL
+  if (!is.null(organic_media) && (!is.character(organic_media) || anyNA(organic_media) ||
+                                  any(!nzchar(organic_media)) || anyDuplicated(organic_media))) {
+    cli::cli_abort("{.arg organic_media} must be a character vector of unique column names.")
+  }
+  if (!length(organic_media)) organic_media <- NULL
   if (!is_flag(national)) cli::cli_abort("{.arg national} must be TRUE or FALSE.")
   if (!is.null(data_source) && !is_string(data_source)) {
     cli::cli_abort("{.arg data_source} must be a single string.")
   }
 
   channels <- normalize_channels(channels)
+  clash <- intersect(organic_media, c(channels$channel, channels$spend, channels$media))
+  if (length(clash)) {
+    cli::cli_abort("{.val {clash}} cannot be both paid and organic media.")
+  }
 
   if (inherits(scenarios, "meridian_config_scenario")) scenarios <- list(baseline = scenarios)
   if (!is.list(scenarios) || !length(scenarios) || is.null(names(scenarios)) ||
@@ -246,7 +290,9 @@ meridian_config <- function(kpi,
   if (!all(vapply(scenarios, inherits, logical(1), "meridian_config_scenario"))) {
     cli::cli_abort("Every element of {.arg scenarios} must come from {.fn config_scenario}.")
   }
-  for (nm in names(scenarios)) check_scenario_channels(scenarios[[nm]], channels$channel, nm)
+  for (nm in names(scenarios)) {
+    check_scenario_channels(scenarios[[nm]], channels$channel, nm, organic = organic_media, controls = controls)
+  }
 
   selected <- selected %||% names(scenarios)[[1]]
   if (!is_string(selected) || !selected %in% names(scenarios)) {
@@ -272,6 +318,7 @@ meridian_config <- function(kpi,
         national = national
       ),
       channels = channels,
+      organic_media = organic_media,
       scenarios = scenarios,
       selected = selected,
       check = check,
@@ -305,34 +352,55 @@ normalize_channels <- function(channels, call = rlang::caller_env()) {
   out
 }
 
-# Paid-media priors with one value per channel must match the channel table:
-# unnamed vectors by length, named vectors by channel label.
-check_scenario_channels <- function(scenario, channels, scenario_name, call = rlang::caller_env()) {
+# Per-channel priors must match the channel table: paid-media fields the paid
+# channels, organic-media fields the organic columns. Unnamed vectors match by
+# length, named vectors by channel label.
+check_scenario_channels <- function(scenario, channels, scenario_name, organic = NULL, controls = NULL,
+                                    call = rlang::caller_env()) {
   tab <- prior_field_table()
   for (field in names(scenario$priors)) {
-    if (!identical(tab$channel_type[match(field, tab$field)], "paid_media")) next
+    type <- tab$channel_type[match(field, tab$field)]
+    targets <- switch(type, paid_media = channels, organic_media = organic, next)
+    kind <- if (identical(type, "paid_media")) "channels" else "organic media columns"
+    if (!length(targets)) {
+      cli::cli_abort("Scenario {.val {scenario_name}}: {.field {field}} needs organic media, but none is configured.", call = call)
+    }
     for (p in names(scenario$priors[[field]]$params)) {
       v <- scenario$priors[[field]]$params[[p]]
       if (length(v) == 1L) next
       if (!is.null(names(v)) && all(nzchar(names(v)))) {
-        if (!setequal(names(v), channels) || length(v) != length(channels)) {
+        if (!setequal(names(v), targets) || length(v) != length(targets)) {
           cli::cli_abort(
-            "Scenario {.val {scenario_name}}: {.field {field}} {.arg {p}} is named for {.val {names(v)}}, but the channels are {.val {channels}}.",
+            "Scenario {.val {scenario_name}}: {.field {field}} {.arg {p}} is named for {.val {names(v)}}, but the {kind} are {.val {targets}}.",
             call = call
           )
         }
-      } else if (length(v) != length(channels)) {
+      } else if (length(v) != length(targets)) {
         cli::cli_abort(
-          "Scenario {.val {scenario_name}}: {.field {field}} {.arg {p}} has {length(v)} values for {length(channels)} channels.",
+          "Scenario {.val {scenario_name}}: {.field {field}} {.arg {p}} has {length(v)} values for {length(targets)} {kind}.",
           call = call
         )
       }
     }
   }
   spec <- scenario$spec$adstock_decay_spec
-  if (is.list(spec) && !all(names(spec) %in% channels)) {
+  if (is.list(spec) && !all(names(spec) %in% c(channels, organic))) {
     cli::cli_abort(
-      "Scenario {.val {scenario_name}}: {.arg adstock_decay_spec} names unknown channels {.val {setdiff(names(spec), channels)}}.",
+      "Scenario {.val {scenario_name}}: {.arg adstock_decay_spec} names unknown channels {.val {setdiff(names(spec), c(channels, organic))}}.",
+      call = call
+    )
+  }
+  spec <- scenario$spec$saturation_spec
+  if (is.list(spec) && !all(names(spec) %in% c(channels, organic))) {
+    cli::cli_abort(
+      "Scenario {.val {scenario_name}}: {.arg saturation_spec} names unknown channels {.val {setdiff(names(spec), c(channels, organic))}}.",
+      call = call
+    )
+  }
+  psc <- scenario$spec$population_scaled_controls
+  if (length(psc) && !all(psc %in% controls)) {
+    cli::cli_abort(
+      "Scenario {.val {scenario_name}}: {.arg population_scaled_controls} names {.val {setdiff(psc, controls)}}, which {?is/are} not among the controls.",
       call = call
     )
   }
@@ -342,14 +410,31 @@ check_scenario_channels <- function(scenario, channels, scenario_name, call = rl
 # A scenario's priors with per-channel values in channel order and names
 # dropped, ready for prior_distribution().
 scenario_priors <- function(cfg, scenario) {
-  channels <- cfg$channels$channel
-  lapply(cfg$scenarios[[scenario]]$priors, function(d) {
+  tab <- prior_field_table()
+  priors <- cfg$scenarios[[scenario]]$priors
+  stats::setNames(lapply(names(priors), function(field) {
+    d <- priors[[field]]
+    order <- if (identical(tab$channel_type[match(field, tab$field)], "organic_media")) {
+      cfg$organic_media
+    } else {
+      cfg$channels$channel
+    }
     d$params <- lapply(d$params, function(v) {
-      if (length(v) > 1L && !is.null(names(v)) && all(nzchar(names(v)))) v <- v[channels]
+      if (length(v) > 1L && !is.null(names(v)) && all(nzchar(names(v)))) v <- v[order]
       unname(v)
     })
     d
-  })
+  }), names(priors))
+}
+
+# Spec options as model_spec() needs them: Meridian expects a list of control
+# names, not a single string.
+scenario_spec_args <- function(cfg, scenario) {
+  spec <- cfg$scenarios[[scenario]]$spec
+  if (!is.null(spec$population_scaled_controls)) {
+    spec$population_scaled_controls <- as.list(spec$population_scaled_controls)
+  }
+  spec
 }
 
 config_input_args <- function(cfg) {
@@ -362,6 +447,7 @@ config_input_args <- function(cfg) {
     media_spend = ch$spend,
     media_channels = ch$channel,
     controls = d$controls,
+    organic_media = cfg$organic_media,
     revenue_per_kpi = d$revenue_per_kpi,
     kpi_type = if (identical(d$kpi_type, "non_revenue")) NULL else d$kpi_type,
     national = if (isTRUE(d$national)) TRUE else NULL
@@ -383,11 +469,15 @@ check_scenario_name <- function(cfg, scenario, call = rlang::caller_env()) {
 #' [meridian_config()]: [as_meridian_input()], [prior_distribution()],
 #' [model_spec()], and [meridian_model()] with the configured values.
 #'
-#' @param cfg A `meridian_config`.
+#' For a [funnel_config()], both stages are built and returned as
+#' `list(mediator = , kpi = )`.
+#'
+#' @param cfg A `meridian_config` or `meridian_funnel_config`.
 #' @param data The data frame the configuration describes.
 #' @param scenario Scenario name. Defaults to `cfg$selected`.
 #'
-#' @return A `meridian_model`.
+#' @return A `meridian_model`, or for a full-funnel configuration a list of
+#'   two (`mediator` and `kpi`).
 #' @seealso [config_code()] for the same steps as a script.
 #' @export
 #'
@@ -398,10 +488,11 @@ check_scenario_name <- function(cfg, scenario, call = rlang::caller_env()) {
 #' prior_metrics(mmm)
 #' }
 config_model <- function(cfg, data, scenario = NULL) {
+  if (inherits(cfg, "meridian_funnel_config")) return(funnel_config_model(cfg, data, scenario))
   if (!inherits(cfg, "meridian_config")) cli::cli_abort("{.arg cfg} must be a {.cls meridian_config}.")
   scenario <- check_scenario_name(cfg, scenario)
   input <- do.call(as_meridian_input, c(list(data), config_input_args(cfg)))
-  spec_args <- cfg$scenarios[[scenario]]$spec
+  spec_args <- scenario_spec_args(cfg, scenario)
   priors <- scenario_priors(cfg, scenario)
   if (length(priors)) spec_args$prior <- do.call(prior_distribution, priors)
   spec <- do.call(model_spec, spec_args)
@@ -438,6 +529,7 @@ print.meridian_config <- function(x, ...) {
   cat("KPI: ", d$kpi, " (", d$kpi_type, ")", if (!is.null(d$revenue_per_kpi)) paste0(", revenue per KPI: ", d$revenue_per_kpi),
       "\nTime: ", d$time, if (isTRUE(d$national)) " (national)" else paste0("  Geo: ", d$geo, "  Population: ", d$population), "\n", sep = "")
   if (length(d$controls)) cat("Controls: ", paste(d$controls, collapse = ", "), "\n", sep = "")
+  if (length(x$organic_media)) cat("Organic media: ", paste(x$organic_media, collapse = ", "), "\n", sep = "")
   cat("Channels:\n")
   ch <- x$channels
   media <- ifelse(is.na(ch$media), "(spend)", ch$media)
@@ -489,6 +581,7 @@ config_to_list <- function(cfg) {
       compact(list(channel = ch$channel[[i]], media = if (is.na(ch$media[[i]])) NULL else ch$media[[i]],
                    spend = ch$spend[[i]]))
     }),
+    organic_media = cfg$organic_media,
     scenarios = lapply(cfg$scenarios, function(s) {
       list(notes = s$notes, spec = s$spec, priors = lapply(s$priors, dist_to_list))
     }),
@@ -505,24 +598,17 @@ config_from_list <- function(x, call = rlang::caller_env()) {
   if (is.null(version) || !is_whole(version) || version > config_schema_version) {
     cli::cli_abort("Unsupported configuration schema version {.val {version}}; this meridianR reads version {config_schema_version}.", call = call)
   }
+  if (identical(x$type, "funnel")) return(funnel_config_from_list(x, call = call))
   d <- x$data
   channels <- do.call(rbind, lapply(x$channels, function(r) {
     data.frame(channel = as_chr(r$channel), media = as_chr(r$media) %||% NA_character_,
                spend = as_chr(r$spend), stringsAsFactors = FALSE)
   }))
-  scenarios <- lapply(x$scenarios, function(s) {
-    spec <- s$spec %||% list()
-    if (!is.null(spec$knots)) spec$knots <- unlist(spec$knots)
-    if (is.list(spec$adstock_decay_spec)) spec$adstock_decay_spec <- lapply(spec$adstock_decay_spec, as.character)
-    config_scenario(
-      spec = spec,
-      priors = lapply(s$priors %||% list(), dist_from_list, call = call),
-      notes = s$notes
-    )
-  })
+  scenarios <- lapply(x$scenarios, scenario_from_list, call = call)
   meridian_config(
     kpi = as_chr(d$kpi), channels = channels, time = as_chr(d$time), geo = as_chr(d$geo),
     population = as_chr(d$population), controls = as_chr(d$controls),
+    organic_media = as_chr(x$organic_media),
     revenue_per_kpi = as_chr(d$revenue_per_kpi), kpi_type = as_chr(d$kpi_type) %||% "non_revenue",
     national = isTRUE(d$national), data_source = as_chr(d$source),
     scenarios = scenarios, selected = as_chr(x$selected),
@@ -539,16 +625,16 @@ config_format <- function(path, call = rlang::caller_env()) {
 
 #' Save and load model configurations
 #'
-#' Writes a [meridian_config()] to a JSON or YAML file, chosen by the file
-#' extension, and reads it back. Files are plain text, so they can be reviewed
+#' Writes a [meridian_config()] or [funnel_config()] to a JSON or YAML file,
+#' chosen by the file extension, and reads it back. Files are plain text, so they can be reviewed
 #' and kept under version control. Prior-check results attached by the
 #' workbench are not saved. YAML needs the \pkg{yaml} package.
 #'
-#' @param cfg A `meridian_config`.
+#' @param cfg A `meridian_config` or `meridian_funnel_config`.
 #' @param path A `.json`, `.yml`, or `.yaml` file path.
 #'
 #' @return `write_config()` returns `path` invisibly; `read_config()` returns a
-#'   `meridian_config`.
+#'   `meridian_config` or `meridian_funnel_config`.
 #' @seealso [config_code()]
 #' @export
 #'
@@ -561,9 +647,11 @@ config_format <- function(path, call = rlang::caller_env()) {
 #' write_config(cfg, path)
 #' read_config(path)
 write_config <- function(cfg, path) {
-  if (!inherits(cfg, "meridian_config")) cli::cli_abort("{.arg cfg} must be a {.cls meridian_config}.")
+  if (!inherits(cfg, c("meridian_config", "meridian_funnel_config"))) {
+    cli::cli_abort("{.arg cfg} must be a {.cls meridian_config} or {.cls meridian_funnel_config}.")
+  }
   if (!is_string(path)) cli::cli_abort("{.arg path} must be a file path.")
-  x <- config_to_list(cfg)
+  x <- if (inherits(cfg, "meridian_funnel_config")) funnel_config_to_list(cfg) else config_to_list(cfg)
   if (identical(config_format(path), "json")) {
     txt <- jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA, pretty = TRUE, null = "null")
     writeLines(txt, path, useBytes = TRUE)

@@ -25,3 +25,7 @@ docs
 .env
 *.pem
 *.key
+
+# Generated while developing (plots outside a device, Python bytecode).
+Rplots.pdf
+__pycache__/

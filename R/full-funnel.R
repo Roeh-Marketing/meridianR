@@ -52,8 +52,10 @@ check_full_funnel_version <- function(call = rlang::caller_env()) {
 #'
 #' @return `full_funnel_analyzer()` returns a `meridian_full_funnel_analyzer`
 #'   (also a [analyzer()]).
-#' @seealso [analyzer()], [summary_metrics()]; `scripts/learn_full_funnel.R` in
-#'   the source repository for a worked example.
+#' @seealso [funnel_config()] to set up and script both stages,
+#'   [analyzer()], [summary_metrics()]; `scripts/learn_full_funnel.R` in the
+#'   source repository for a worked example on [funnel_sales].
+#' @family full-funnel modelling
 #' @export
 #'
 #' @examples

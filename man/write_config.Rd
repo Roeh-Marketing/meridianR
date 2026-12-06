@@ -10,17 +10,17 @@ write_config(cfg, path)
 read_config(path)
 }
 \arguments{
-\item{cfg}{A \code{meridian_config}.}
+\item{cfg}{A \code{meridian_config} or \code{meridian_funnel_config}.}
 
 \item{path}{A \code{.json}, \code{.yml}, or \code{.yaml} file path.}
 }
 \value{
 \code{write_config()} returns \code{path} invisibly; \code{read_config()} returns a
-\code{meridian_config}.
+\code{meridian_config} or \code{meridian_funnel_config}.
 }
 \description{
-Writes a \code{\link[=meridian_config]{meridian_config()}} to a JSON or YAML file, chosen by the file
-extension, and reads it back. Files are plain text, so they can be reviewed
+Writes a \code{\link[=meridian_config]{meridian_config()}} or \code{\link[=funnel_config]{funnel_config()}} to a JSON or YAML file,
+chosen by the file extension, and reads it back. Files are plain text, so they can be reviewed
 and kept under version control. Prior-check results attached by the
 workbench are not saved. YAML needs the \pkg{yaml} package.
 }

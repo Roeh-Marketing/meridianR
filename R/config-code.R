@@ -40,7 +40,7 @@ assign_code <- function(name, value) {
 }
 
 scenario_spec_call <- function(cfg, scenario) {
-  args <- lapply(cfg$scenarios[[scenario]]$spec, code_value)
+  args <- lapply(scenario_spec_args(cfg, scenario), code_value)
   priors <- scenario_priors(cfg, scenario)
   if (length(priors)) {
     args$prior <- rlang::call2("prior_distribution", !!!lapply(priors, dist_call))
@@ -77,11 +77,13 @@ seed_arg <- function(seed) if (is.null(seed)) list() else list(seed = as.double(
 #'
 #' Writes a reproducible script for a [meridian_config()]: binding Python,
 #' loading the data, [as_meridian_input()], one [model_spec()] per scenario,
-#' prior-only checks, and the fitting and comparison code. The script only
+#' prior-only checks, and the fitting and comparison code. For a
+#' [funnel_config()], the script builds, checks and fits both stages and ends
+#' with the full-funnel ROI decomposition ([full_funnel_analyzer()]). The script only
 #' uses exported meridianR functions, so it keeps working outside the
 #' workbench.
 #'
-#' @param cfg A `meridian_config`.
+#' @param cfg A `meridian_config` or `meridian_funnel_config`.
 #' @param scenarios Scenario names to include. Defaults to all of them.
 #' @param sections Which parts to write: `"data"` (setup, data, and model
 #'   input), `"prior_check"` (prior sampling and checks, no MCMC), and
@@ -113,12 +115,16 @@ seed_arg <- function(seed) if (is.null(seed)) list() else list(seed = as.double(
 #' config_code(cfg)
 config_code <- function(cfg, scenarios = NULL, sections = c("data", "prior_check", "fit_compare"),
                         data_expr = NULL) {
-  if (!inherits(cfg, "meridian_config")) cli::cli_abort("{.arg cfg} must be a {.cls meridian_config}.")
+  funnel <- inherits(cfg, "meridian_funnel_config")
+  if (!funnel && !inherits(cfg, "meridian_config")) {
+    cli::cli_abort("{.arg cfg} must be a {.cls meridian_config} or {.cls meridian_funnel_config}.")
+  }
   scenarios <- scenarios %||% names(cfg$scenarios)
   if (!is.character(scenarios) || !length(scenarios) || !all(scenarios %in% names(cfg$scenarios))) {
     cli::cli_abort("{.arg scenarios} must name scenarios in {.arg cfg}: {.val {names(cfg$scenarios)}}.")
   }
   sections <- unique(match.arg(sections, several.ok = TRUE))
+  if (funnel) return(funnel_config_code(cfg, scenarios, sections, data_expr))
   check <- cfg$check
   fit <- cfg$fit
   multi <- length(scenarios) > 1L

@@ -71,6 +71,15 @@ reference:
   - adstock_decay
   - rhat_summary
   - predictive_accuracy
+- title: Full-funnel modeling
+  desc: >
+    Two-stage models where a mediator such as branded search carries part of
+    upper-funnel media's effect: configure both stages, picture compounded
+    carryover, and split ROI into indirect and remaining parts (Meridian >= 2.2).
+  contents:
+  - funnel_config
+  - funnel_scenario
+  - implied_funnel_adstock
   - full_funnel_analyzer
 - title: Plots & reports
   desc: ggplot2-native charts and Meridian's HTML summary.
@@ -85,7 +94,9 @@ reference:
   - plot_rhat
   - model_report
 - title: Data
-  contents: sales
+  contents:
+  - sales
+  - funnel_sales
 - title: Reexports
   contents: reexports
 

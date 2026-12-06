@@ -11,6 +11,7 @@ meridian_config(
   geo = "geo",
   population = "population",
   controls = NULL,
+  organic_media = NULL,
   revenue_per_kpi = NULL,
   kpi_type = c("non_revenue", "revenue"),
   national = FALSE,
@@ -30,6 +31,10 @@ execution metric column, such as impressions; \code{NA} uses spend). Row order
 is the channel order Meridian uses.}
 
 \item{controls, revenue_per_kpi, kpi_type, national}{As in \code{\link[=as_meridian_input]{as_meridian_input()}}.}
+
+\item{organic_media}{Optional character vector of organic-media columns
+(for example branded search volume). Meridian names organic channels by
+their column.}
 
 \item{data_source}{Optional note on where the data came from, used by
 \code{\link[=config_code]{config_code()}}: \code{"package:sales"}, \code{"file:<path>"}, or \code{"object:<R expression>"}.}
@@ -57,8 +62,9 @@ with \code{\link[=config_code]{config_code()}}. \code{\link[=run_prior_workbench
 }
 \details{
 This version covers paid media channels (with optional execution metrics),
-controls, and \code{revenue_per_kpi}. Use \code{\link[=as_meridian_input]{as_meridian_input()}} directly for
-reach and frequency, organic media, or non-media treatments.
+organic media, controls, and \code{revenue_per_kpi}. Use \code{\link[=as_meridian_input]{as_meridian_input()}}
+directly for reach and frequency or non-media treatments. For a two-stage
+full-funnel setup, see \code{\link[=funnel_config]{funnel_config()}}.
 }
 \examples{
 cfg <- meridian_config(

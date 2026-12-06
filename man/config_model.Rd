@@ -7,19 +7,24 @@
 config_model(cfg, data, scenario = NULL)
 }
 \arguments{
-\item{cfg}{A \code{meridian_config}.}
+\item{cfg}{A \code{meridian_config} or \code{meridian_funnel_config}.}
 
 \item{data}{The data frame the configuration describes.}
 
 \item{scenario}{Scenario name. Defaults to \code{cfg$selected}.}
 }
 \value{
-A \code{meridian_model}.
+A \code{meridian_model}, or for a full-funnel configuration a list of
+two (\code{mediator} and \code{kpi}).
 }
 \description{
 Creates the (unsampled) \code{meridian_model} for one scenario of a
 \code{\link[=meridian_config]{meridian_config()}}: \code{\link[=as_meridian_input]{as_meridian_input()}}, \code{\link[=prior_distribution]{prior_distribution()}},
 \code{\link[=model_spec]{model_spec()}}, and \code{\link[=meridian_model]{meridian_model()}} with the configured values.
+}
+\details{
+For a \code{\link[=funnel_config]{funnel_config()}}, both stages are built and returned as
+\code{list(mediator = , kpi = )}.
 }
 \examples{
 \dontrun{

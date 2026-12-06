@@ -353,3 +353,107 @@ plot_implied_hill <- function(ec, slope = prior_deterministic(1),
     ) +
     theme_meridian()
 }
+
+#' Compounded carryover through a full funnel
+#'
+#' In a full-funnel model an upper-funnel channel's indirect effect carries
+#' over twice: from the channel to the mediator (Stage 1 adstock, `alpha_m`)
+#' and from the mediator to the KPI (Stage 2 adstock of the organic mediator,
+#' `alpha_om`). The combined decay is the convolution of the two, so it can
+#' last up to `max_lag + max_lag_om` periods. These functions draw both decay
+#' rates from their priors (or take fixed values) and summarize the weights of
+#' each path and of the compounded path. No Python is needed.
+#'
+#' Weights are normalized to sum to 1, so the curves show *when* the effect
+#' arrives rather than how large it is.
+#'
+#' @param alpha_m Stage 1 adstock prior (`alpha_m` of the mediator model), or
+#'   fixed values; per-channel priors give one set of curves per channel.
+#' @param alpha_om Stage 2 adstock prior for the mediator (`alpha_om` of the
+#'   KPI model), or a fixed value. Meridian's default is Uniform(0, 1).
+#' @param max_lag,max_lag_om Maximum lag in Stage 1 and Stage 2.
+#' @param decay,decay_om Decay type in each stage, `"geometric"` or
+#'   `"binomial"`.
+#' @inheritParams implied_adstock
+#'
+#' @return `implied_funnel_adstock()` returns a tibble with `channel`, `path`
+#'   (`"media -> mediator"`, `"mediator -> KPI"`, `"compounded"`), `lag`, and
+#'   `mean`, `median`, `lower`, `upper`. `plot_implied_funnel_adstock()`
+#'   returns a ggplot object.
+#' @seealso [implied_adstock()], [funnel_config()], [full_funnel_analyzer()]
+#' @family full-funnel modelling
+#' @export
+#'
+#' @examples
+#' implied_funnel_adstock(prior_beta(2, 2), prior_uniform(0, 1), channels = "Video", seed = 1)
+#' plot_implied_funnel_adstock(prior_beta(2, 2), 0.3, channels = "Video", seed = 1)
+implied_funnel_adstock <- function(alpha_m, alpha_om = prior_uniform(0, 1), max_lag = 8L, max_lag_om = max_lag,
+                                   decay = "geometric", decay_om = "geometric", level = 0.9,
+                                   n_draws = 2000L, channels = NULL, seed = NULL) {
+  alpha_m <- as_prior_arg(alpha_m, "alpha_m")
+  alpha_om <- as_prior_arg(alpha_om, "alpha_om")
+  if (dist_length(alpha_om) != 1L) {
+    cli::cli_abort("{.arg alpha_om} must be a single prior or value: the mediator's carryover.")
+  }
+  check_level(level)
+  decay <- match.arg(decay, c("geometric", "binomial"))
+  decay_om <- match.arg(decay_om, c("geometric", "binomial"))
+  k <- dist_length(alpha_m)
+  labels <- dist_channels(alpha_m, channels, k)
+  n_draws <- as.integer(n_draws)
+  draws <- with_local_seed(seed, list(
+    m = dist_draws(alpha_m, n_draws, k),
+    om = dist_draws(alpha_om, n_draws, 1L)[, 1]
+  ))
+  w2 <- matrix(adstock_weights(draws$om, max_lag = max_lag_om, decay = decay_om, normalize = TRUE), nrow = n_draws)
+  rows <- lapply(seq_len(k), function(j) {
+    w1 <- matrix(adstock_weights(draws$m[, j], max_lag = max_lag, decay = decay, normalize = TRUE), nrow = n_draws)
+    comp <- matrix(0, n_draws, ncol(w1) + ncol(w2) - 1L)
+    for (a in seq_len(ncol(w1))) {
+      cols <- a + seq_len(ncol(w2)) - 1L
+      comp[, cols] <- comp[, cols] + w1[, a] * w2
+    }
+    paths <- list("media -> mediator" = w1, "mediator -> KPI" = w2, compounded = comp)
+    do.call(rbind, lapply(names(paths), function(p) {
+      s <- summarise_curves(paths[[p]], level)
+      tibble::tibble(
+        channel = labels[[j]], path = p, lag = seq_len(ncol(paths[[p]])) - 1L,
+        mean = s$mean, median = s$median, lower = s$lower, upper = s$upper
+      )
+    }))
+  })
+  out <- do.call(rbind, rows)
+  out$path <- factor(out$path, levels = c("media -> mediator", "mediator -> KPI", "compounded"))
+  out
+}
+
+#' @rdname implied_funnel_adstock
+#' @export
+plot_implied_funnel_adstock <- function(alpha_m, alpha_om = prior_uniform(0, 1), max_lag = 8L, max_lag_om = max_lag,
+                                        decay = "geometric", decay_om = "geometric", level = 0.9,
+                                        n_draws = 2000L, channels = NULL, seed = NULL) {
+  d <- channel_factor(implied_funnel_adstock(
+    alpha_m, alpha_om, max_lag = max_lag, max_lag_om = max_lag_om, decay = decay, decay_om = decay_om,
+    level = level, n_draws = n_draws, channels = channels, seed = seed
+  ))
+  cols <- c("media -> mediator" = meridian_colors[5], "mediator -> KPI" = meridian_colors[4],
+            compounded = meridian_colors[1])
+  comp <- d[d$path == "compounded", ]
+  ggplot(d, aes(x = .data$lag, y = .data$median, colour = .data$path)) +
+    geom_ribbon(data = comp, aes(ymin = .data$lower, ymax = .data$upper), fill = meridian_colors[1],
+                alpha = 0.2, colour = NA) +
+    geom_line(aes(linewidth = .data$path)) +
+    geom_point(size = 1) +
+    scale_colour_manual(values = cols, name = NULL) +
+    scale_linewidth_manual(values = c("media -> mediator" = 0.6, "mediator -> KPI" = 0.6, compounded = 1.1),
+                           name = NULL) +
+    facet_by_channel(d) +
+    scale_x_continuous(breaks = function(lim) seq(0, ceiling(lim[2]), by = max(1, ceiling(lim[2] / 10)))) +
+    labs(
+      title = "Compounded carryover through the funnel",
+      subtitle = sprintf("Prior medians; band = %d%% interval of the compounded path", round(level * 100)),
+      x = "Periods after exposure", y = "Weight (sums to 1)"
+    ) +
+    theme_meridian() +
+    theme(legend.position = "bottom")
+}

@@ -12,7 +12,7 @@ config_code(
 )
 }
 \arguments{
-\item{cfg}{A \code{meridian_config}.}
+\item{cfg}{A \code{meridian_config} or \code{meridian_funnel_config}.}
 
 \item{scenarios}{Scenario names to include. Defaults to all of them.}
 
@@ -31,7 +31,9 @@ code. Write it to a file with \code{writeLines()}.
 \description{
 Writes a reproducible script for a \code{\link[=meridian_config]{meridian_config()}}: binding Python,
 loading the data, \code{\link[=as_meridian_input]{as_meridian_input()}}, one \code{\link[=model_spec]{model_spec()}} per scenario,
-prior-only checks, and the fitting and comparison code. The script only
+prior-only checks, and the fitting and comparison code. For a
+\code{\link[=funnel_config]{funnel_config()}}, the script builds, checks and fits both stages and ends
+with the full-funnel ROI decomposition (\code{\link[=full_funnel_analyzer]{full_funnel_analyzer()}}). The script only
 uses exported meridianR functions, so it keeps working outside the
 workbench.
 }
