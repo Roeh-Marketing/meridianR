@@ -20,6 +20,7 @@ meridian_config(
   geo = "geo",
   population = "population",
   controls = NULL,
+  organic_media = NULL,
   revenue_per_kpi = NULL,
   kpi_type = c("non_revenue", "revenue"),
   national = FALSE,
@@ -49,6 +50,12 @@ meridian_config(
 
   As in
   [`as_meridian_input()`](https://roeh-marketing.github.io/meridianR/reference/as_meridian_input.md).
+
+- organic_media:
+
+  Optional character vector of organic-media columns (for example
+  branded search volume). Meridian names organic channels by their
+  column.
 
 - data_source:
 
@@ -85,10 +92,11 @@ A `meridian_config` object.
 ## Details
 
 This version covers paid media channels (with optional execution
-metrics), controls, and `revenue_per_kpi`. Use
+metrics), organic media, controls, and `revenue_per_kpi`. Use
 [`as_meridian_input()`](https://roeh-marketing.github.io/meridianR/reference/as_meridian_input.md)
-directly for reach and frequency, organic media, or non-media
-treatments.
+directly for reach and frequency or non-media treatments. For a
+two-stage full-funnel setup, see
+[`funnel_config()`](https://roeh-marketing.github.io/meridianR/reference/funnel_config.md).
 
 ## See also
 

@@ -2,6 +2,8 @@
 
 Writes a
 [`meridian_config()`](https://roeh-marketing.github.io/meridianR/reference/meridian_config.md)
+or
+[`funnel_config()`](https://roeh-marketing.github.io/meridianR/reference/funnel_config.md)
 to a JSON or YAML file, chosen by the file extension, and reads it back.
 Files are plain text, so they can be reviewed and kept under version
 control. Prior-check results attached by the workbench are not saved.
@@ -19,7 +21,7 @@ read_config(path)
 
 - cfg:
 
-  A `meridian_config`.
+  A `meridian_config` or `meridian_funnel_config`.
 
 - path:
 
@@ -28,7 +30,7 @@ read_config(path)
 ## Value
 
 `write_config()` returns `path` invisibly; `read_config()` returns a
-`meridian_config`.
+`meridian_config` or `meridian_funnel_config`.
 
 ## See also
 

@@ -20,8 +20,11 @@ config_scenario(spec = list(), priors = list(), notes = NULL)
   options. Supported: `max_lag`, `adstock_decay_spec` (`"geometric"`,
   `"binomial"`, or a named list by channel), `hill_before_adstock`,
   `media_prior_type`, `rf_prior_type`, `knots`, `media_effects_dist`,
-  `unique_sigma_for_each_geo`, `baseline_geo`, and `enable_aks`. Options
-  you leave out use Meridian's defaults.
+  `unique_sigma_for_each_geo`, `baseline_geo`, `enable_aks`,
+  `saturation_spec` (`"hill"`, `"none"`, or a named list by channel),
+  `organic_media_prior_type` (`"contribution"` or `"coefficient"`), and
+  `population_scaled_controls` (control column names). Options you leave
+  out use Meridian's defaults.
 
 - priors:
 
@@ -31,7 +34,8 @@ config_scenario(spec = list(), priors = list(), notes = NULL)
   Per-channel paid-media priors take one value per channel; name the
   values by channel (for example
   `prior_beta(c(TV = 3, Search = 2), c(TV = 20, Search = 30))`) to make
-  the mapping explicit.
+  the mapping explicit. Per-channel organic-media priors (`*_om`) work
+  the same way, named by organic-media column.
 
 - notes:
 

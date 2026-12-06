@@ -98,10 +98,18 @@ incremental outcome.
 
 ## See also
 
+[`funnel_config()`](https://roeh-marketing.github.io/meridianR/reference/funnel_config.md)
+to set up and script both stages,
 [`analyzer()`](https://roeh-marketing.github.io/meridianR/reference/analyzer.md),
 [`summary_metrics()`](https://roeh-marketing.github.io/meridianR/reference/summary_metrics.md);
 `scripts/learn_full_funnel.R` in the source repository for a worked
-example.
+example on
+[funnel_sales](https://roeh-marketing.github.io/meridianR/reference/funnel_sales.md).
+
+Other full-funnel modelling:
+[`funnel_config()`](https://roeh-marketing.github.io/meridianR/reference/funnel_config.md),
+[`funnel_scenario()`](https://roeh-marketing.github.io/meridianR/reference/funnel_scenario.md),
+[`implied_funnel_adstock()`](https://roeh-marketing.github.io/meridianR/reference/implied_funnel_adstock.md)
 
 ## Examples
 

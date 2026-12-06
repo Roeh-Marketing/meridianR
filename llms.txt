@@ -394,6 +394,21 @@ Tidy per-channel metrics and curves from a fitted model.
   : Convergence diagnostics (R-hat) summary
 - [`predictive_accuracy()`](https://roeh-marketing.github.io/meridianR/reference/predictive_accuracy.md)
   : Predictive accuracy metrics
+
+## Full-funnel modeling
+
+Two-stage models where a mediator such as branded search carries part of
+upper-funnel media’s effect: configure both stages, picture compounded
+carryover, and split ROI into indirect and remaining parts (Meridian \>=
+2.2).
+
+- [`funnel_config()`](https://roeh-marketing.github.io/meridianR/reference/funnel_config.md)
+  : Full-funnel model configurations
+- [`funnel_scenario()`](https://roeh-marketing.github.io/meridianR/reference/funnel_scenario.md)
+  : Paired scenarios for a full-funnel configuration
+- [`implied_funnel_adstock()`](https://roeh-marketing.github.io/meridianR/reference/implied_funnel_adstock.md)
+  [`plot_implied_funnel_adstock()`](https://roeh-marketing.github.io/meridianR/reference/implied_funnel_adstock.md)
+  : Compounded carryover through a full funnel
 - [`full_funnel_analyzer()`](https://roeh-marketing.github.io/meridianR/reference/full_funnel_analyzer.md)
   [`full_funnel_roi()`](https://roeh-marketing.github.io/meridianR/reference/full_funnel_analyzer.md)
   [`full_funnel_incremental()`](https://roeh-marketing.github.io/meridianR/reference/full_funnel_analyzer.md)
@@ -427,6 +442,8 @@ ggplot2-native charts and Meridian’s HTML summary.
 
 - [`sales`](https://roeh-marketing.github.io/meridianR/reference/sales.md)
   : Simulated weekly marketing-mix data
+- [`funnel_sales`](https://roeh-marketing.github.io/meridianR/reference/funnel_sales.md)
+  : Simulated weekly data for full-funnel modelling
 
 ## Reexports
 

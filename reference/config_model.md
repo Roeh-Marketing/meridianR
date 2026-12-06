@@ -19,7 +19,7 @@ config_model(cfg, data, scenario = NULL)
 
 - cfg:
 
-  A `meridian_config`.
+  A `meridian_config` or `meridian_funnel_config`.
 
 - data:
 
@@ -31,7 +31,14 @@ config_model(cfg, data, scenario = NULL)
 
 ## Value
 
-A `meridian_model`.
+A `meridian_model`, or for a full-funnel configuration a list of two
+(`mediator` and `kpi`).
+
+## Details
+
+For a
+[`funnel_config()`](https://roeh-marketing.github.io/meridianR/reference/funnel_config.md),
+both stages are built and returned as `list(mediator = , kpi = )`.
 
 ## See also
 

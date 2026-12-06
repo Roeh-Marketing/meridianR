@@ -65,8 +65,10 @@ in a <code><a href="meridian_config.html">meridian_config()</a></code> to compar
 <code>adstock_decay_spec</code> (<code>"geometric"</code>, <code>"binomial"</code>, or a named list by
 channel), <code>hill_before_adstock</code>, <code>media_prior_type</code>, <code>rf_prior_type</code>,
 <code>knots</code>, <code>media_effects_dist</code>, <code>unique_sigma_for_each_geo</code>,
-<code>baseline_geo</code>, and <code>enable_aks</code>. Options you leave out use Meridian's
-defaults.</p></dd>
+<code>baseline_geo</code>, <code>enable_aks</code>, <code>saturation_spec</code> (<code>"hill"</code>, <code>"none"</code>, or a
+named list by channel), <code>organic_media_prior_type</code> (<code>"contribution"</code> or
+<code>"coefficient"</code>), and <code>population_scaled_controls</code> (control column names).
+Options you leave out use Meridian's defaults.</p></dd>
 
 
 <dt id="arg-priors">priors<a class="anchor" aria-label="anchor" href="#arg-priors"></a></dt>
@@ -74,7 +76,8 @@ defaults.</p></dd>
 named by prior field (see <code><a href="prior_fields.html">prior_fields()</a></code>). Per-channel paid-media priors
 take one value per channel; name the values by channel (for example
 <code>prior_beta(c(TV = 3, Search = 2), c(TV = 20, Search = 30))</code>) to make the
-mapping explicit.</p></dd>
+mapping explicit. Per-channel organic-media priors (<code>*_om</code>) work the same
+way, named by organic-media column.</p></dd>
 
 
 <dt id="arg-notes">notes<a class="anchor" aria-label="anchor" href="#arg-notes"></a></dt>

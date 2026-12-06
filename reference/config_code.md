@@ -7,6 +7,11 @@ binding Python, loading the data,
 one
 [`model_spec()`](https://roeh-marketing.github.io/meridianR/reference/model_spec.md)
 per scenario, prior-only checks, and the fitting and comparison code.
+For a
+[`funnel_config()`](https://roeh-marketing.github.io/meridianR/reference/funnel_config.md),
+the script builds, checks and fits both stages and ends with the
+full-funnel ROI decomposition
+([`full_funnel_analyzer()`](https://roeh-marketing.github.io/meridianR/reference/full_funnel_analyzer.md)).
 The script only uses exported meridianR functions, so it keeps working
 outside the workbench.
 
@@ -25,7 +30,7 @@ config_code(
 
 - cfg:
 
-  A `meridian_config`.
+  A `meridian_config` or `meridian_funnel_config`.
 
 - scenarios:
 

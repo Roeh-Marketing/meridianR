@@ -67,6 +67,39 @@ Initial development release (data and modeling core).
   two-stage full-funnel model (brand media -\> branded search -\>
   conversions) on simulated data with known direct and indirect effects.
 
+- New
+  [`funnel_config()`](https://roeh-marketing.github.io/meridianR/reference/funnel_config.md)
+  and
+  [`funnel_scenario()`](https://roeh-marketing.github.io/meridianR/reference/funnel_scenario.md)
+  record a two-stage full-funnel setup (mediator model and KPI model)
+  with paired scenarios.
+  [`config_model()`](https://roeh-marketing.github.io/meridianR/reference/config_model.md)
+  builds both stages,
+  [`config_code()`](https://roeh-marketing.github.io/meridianR/reference/config_code.md)
+  writes a script that checks, fits and decomposes ROI with
+  [`full_funnel_analyzer()`](https://roeh-marketing.github.io/meridianR/reference/full_funnel_analyzer.md),
+  and
+  [`write_config()`](https://roeh-marketing.github.io/meridianR/reference/write_config.md)/[`read_config()`](https://roeh-marketing.github.io/meridianR/reference/write_config.md)
+  save them. The mediator’s effect in the KPI stage is made linear
+  automatically, as Meridian’s full-funnel analysis needs.
+
+- [`meridian_config()`](https://roeh-marketing.github.io/meridianR/reference/meridian_config.md)
+  supports organic media (`organic_media =`), and scenarios accept
+  `saturation_spec`, `organic_media_prior_type` and
+  `population_scaled_controls`. Configuration files are now schema
+  version 2; version 1 files still read.
+
+- New
+  [`implied_funnel_adstock()`](https://roeh-marketing.github.io/meridianR/reference/implied_funnel_adstock.md)
+  and
+  [`plot_implied_funnel_adstock()`](https://roeh-marketing.github.io/meridianR/reference/implied_funnel_adstock.md)
+  show the compounded carryover of the indirect path (Stage 1 `alpha_m`
+  convolved with Stage 2 `alpha_om`) from priors, without Python.
+
+- New dataset `funnel_sales`: simulated weekly data with branded search
+  as a mediator, with the true direct and indirect effects attached.
+  `scripts/learn_full_funnel.R` now uses it.
+
 - [`plot_prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/plot_prior_predictive.md)
   also accepts the output of
   [`prior_predictive()`](https://roeh-marketing.github.io/meridianR/reference/prior_predictive.md),

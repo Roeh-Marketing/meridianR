@@ -69,6 +69,7 @@ with <code><a href="config_code.html">config_code()</a></code>. <code><a href="r
 <span>  geo <span class="op">=</span> <span class="st">"geo"</span>,</span>
 <span>  population <span class="op">=</span> <span class="st">"population"</span>,</span>
 <span>  controls <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  organic_media <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  revenue_per_kpi <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  kpi_type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"non_revenue"</span>, <span class="st">"revenue"</span><span class="op">)</span>,</span>
 <span>  national <span class="op">=</span> <span class="cn">FALSE</span>,</span>
@@ -97,6 +98,12 @@ is the channel order Meridian uses.</p></dd>
 
 <dt id="arg-controls-revenue-per-kpi-kpi-type-national">controls, revenue_per_kpi, kpi_type, national<a class="anchor" aria-label="anchor" href="#arg-controls-revenue-per-kpi-kpi-type-national"></a></dt>
 <dd><p>As in <code><a href="as_meridian_input.html">as_meridian_input()</a></code>.</p></dd>
+
+
+<dt id="arg-organic-media">organic_media<a class="anchor" aria-label="anchor" href="#arg-organic-media"></a></dt>
+<dd><p>Optional character vector of organic-media columns
+(for example branded search volume). Meridian names organic channels by
+their column.</p></dd>
 
 
 <dt id="arg-data-source">data_source<a class="anchor" aria-label="anchor" href="#arg-data-source"></a></dt>
@@ -130,8 +137,9 @@ the first.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>This version covers paid media channels (with optional execution metrics),
-controls, and <code>revenue_per_kpi</code>. Use <code><a href="as_meridian_input.html">as_meridian_input()</a></code> directly for
-reach and frequency, organic media, or non-media treatments.</p>
+organic media, controls, and <code>revenue_per_kpi</code>. Use <code><a href="as_meridian_input.html">as_meridian_input()</a></code>
+directly for reach and frequency or non-media treatments. For a two-stage
+full-funnel setup, see <code><a href="funnel_config.html">funnel_config()</a></code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
