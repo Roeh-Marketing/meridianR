@@ -103,6 +103,13 @@ Initial development release (data and modeling core).
   [`funnel_config()`](https://roeh-marketing.github.io/meridianR/reference/funnel_config.md).
   Learn mode marks the simulation truth for `funnel_sales`.
 
+- The bundled `meridianr` agent skill covers full-funnel models: a new
+  `references/full-funnel.md` (when to use one,
+  [`funnel_config()`](https://roeh-marketing.github.io/meridianR/reference/funnel_config.md),
+  the priors that matter, checking, fitting and explaining the indirect
+  and remaining ROI split), the workbench’s full-funnel mode, and funnel
+  configurations.
+
 - [`full_funnel_roi()`](https://roeh-marketing.github.io/meridianR/reference/full_funnel_analyzer.md)
   and
   [`full_funnel_incremental()`](https://roeh-marketing.github.io/meridianR/reference/full_funnel_analyzer.md)
