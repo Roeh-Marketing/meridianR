@@ -84,6 +84,13 @@ full_funnel_roi(ff)
 }
 }
 \seealso{
-\code{\link[=analyzer]{analyzer()}}, \code{\link[=summary_metrics]{summary_metrics()}}; \code{scripts/learn_full_funnel.R} in
-the source repository for a worked example.
+\code{\link[=funnel_config]{funnel_config()}} to set up and script both stages,
+\code{\link[=analyzer]{analyzer()}}, \code{\link[=summary_metrics]{summary_metrics()}}; \code{scripts/learn_full_funnel.R} in the
+source repository for a worked example on \link{funnel_sales}.
+
+Other full-funnel modelling: 
+\code{\link{funnel_config}()},
+\code{\link{funnel_scenario}()},
+\code{\link{implied_funnel_adstock}()}
 }
+\concept{full-funnel modelling}

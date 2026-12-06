@@ -11,14 +11,17 @@ config_scenario(spec = list(), priors = list(), notes = NULL)
 \code{adstock_decay_spec} (\code{"geometric"}, \code{"binomial"}, or a named list by
 channel), \code{hill_before_adstock}, \code{media_prior_type}, \code{rf_prior_type},
 \code{knots}, \code{media_effects_dist}, \code{unique_sigma_for_each_geo},
-\code{baseline_geo}, and \code{enable_aks}. Options you leave out use Meridian's
-defaults.}
+\code{baseline_geo}, \code{enable_aks}, \code{saturation_spec} (\code{"hill"}, \code{"none"}, or a
+named list by channel), \code{organic_media_prior_type} (\code{"contribution"} or
+\code{"coefficient"}), and \code{population_scaled_controls} (control column names).
+Options you leave out use Meridian's defaults.}
 
 \item{priors}{A named list of priors from the \verb{prior_*()} constructors,
 named by prior field (see \code{\link[=prior_fields]{prior_fields()}}). Per-channel paid-media priors
 take one value per channel; name the values by channel (for example
 \code{prior_beta(c(TV = 3, Search = 2), c(TV = 20, Search = 30))}) to make the
-mapping explicit.}
+mapping explicit. Per-channel organic-media priors (\verb{*_om}) work the same
+way, named by organic-media column.}
 
 \item{notes}{Optional free-text description.}
 }
