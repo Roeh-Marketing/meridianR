@@ -7,6 +7,7 @@ skip_if_no_shiny <- function() {
 }
 
 sales_initial <- function() meridianR:::.wb_initial_state(sales, "package:sales", NULL)
+funnel_initial <- function() meridianR:::.wb_initial_state(funnel_sales, "package:funnel_sales", NULL)
 
 # ---- Pure helpers ------------------------------------------------------------------
 
@@ -145,7 +146,7 @@ test_that("the UI builds with and without learn mode", {
   }
   expect_true(file.exists(system.file("app", "www", "workbench.css", package = "meridianR")))
   learn <- list.files(system.file("app", "learn", package = "meridianR"))
-  expect_setequal(learn, paste0(c("data", names(meridianR:::.wb_steps), "check", "compare", "code"), ".md"))
+  expect_setequal(learn, paste0(c("data", "funnel", names(meridianR:::.wb_steps), "check", "compare", "code"), ".md"))
   expect_match(html, "wb-accent", fixed = TRUE)
 })
 
@@ -238,7 +239,8 @@ test_that("the app saves scenarios and returns the configuration on Done", {
     expect_equal(cfg$data$controls, "price_index")
     expect_equal(output$`code-code`, paste(config_code(cfg), collapse = "\n"))
 
-    for (out in c(paste0("priors-density_", names(meridianR:::.wb_step_fields)),
+    # The Mediator step's density only exists in Stage 2 of a full funnel.
+    for (out in c(paste0("priors-density_", setdiff(names(meridianR:::.wb_step_fields), "mediator")),
                   "curves-adstock", "curves-hill", "data-kpi_plot", "scenarios-draft_summary")) {
       expect_no_error(output[[out]])
     }
@@ -363,5 +365,208 @@ test_that(".wb_run_check() returns plain R results", {
   expect_true("geo" %in% names(res$predictive_geo))
   expect_type(res$warnings, "character")
   expect_s3_class(plot_prior_predictive(res$predictive), "ggplot")
+  expect_false(any(vapply(res, inherits, logical(1), "python.builtin.object")))
+})
+
+# ---- Full-funnel mode ---------------------------------------------------------------
+
+test_that("funnel data is recognised and mapped to two stages", {
+  m <- funnel_initial()$mapping
+  expect_true(m$funnel)
+  expect_equal(m$mediator, "bgqv")
+  expect_equal(m$mediator_channels, "Video")
+  expect_equal(m$controls, "generic_gqv")
+  expect_equal(m$mediator_controls, "generic_gqv")
+  expect_equal(m$revenue_per_kpi, "revenue_per_conversion")
+  expect_identical(meridianR:::.wb_mapping_issues(funnel_sales, m), character())
+  expect_false(isTRUE(sales_initial()$mapping$funnel))
+  expect_null(sales_initial()$mapping$mediator)
+
+  s1 <- meridianR:::.wb_stage_mapping(m, "mediator")
+  expect_equal(s1$kpi, "bgqv")
+  expect_equal(s1$channels$channel, "Video")
+  expect_null(s1$revenue_per_kpi)
+  expect_null(s1$organic)
+  s2 <- meridianR:::.wb_stage_mapping(m, "kpi")
+  expect_equal(s2$kpi, "conversions")
+  expect_equal(s2$organic, "bgqv")
+  expect_equal(nrow(s2$channels), 3L)
+  expect_null(meridianR:::.wb_stage_mapping(sales_initial()$mapping, "mediator")$organic)
+
+  bad <- m
+  bad$mediator <- NULL
+  bad$mediator_channels <- character()
+  issues <- meridianR:::.wb_mapping_issues(funnel_sales, bad)
+  expect_true(any(grepl("mediator column", issues)))
+  expect_true(any(grepl("Stage 1 channel", issues)))
+  bad <- m
+  bad$mediator <- "video_spend"
+  expect_true(any(grepl("more than one role", meridianR:::.wb_mapping_issues(funnel_sales, bad))))
+
+  forced <- meridianR:::.wb_initial_state(sales, "package:sales", NULL, funnel = TRUE)$mapping
+  expect_true(forced$funnel)
+  expect_equal(forced$mediator_channels, "TV")
+  expect_s3_class(meridianR:::.wb_initial_state(funnel_sales, "package:funnel_sales", NULL)$scenarios$baseline,
+                  "meridian_funnel_scenario")
+})
+
+test_that("a funnel configuration seeds the app in funnel mode", {
+  cfg <- funnel_config(
+    kpi = "conversions", mediator = "bgqv", time = "week", geo = "geo",
+    channels = data.frame(channel = c("Video", "Search"), spend = c("video_spend", "search_spend")),
+    mediator_channels = "Video", data_source = "package:funnel_sales",
+    scenarios = list(a = funnel_scenario(kpi = config_scenario(priors = list(contribution_om = prior_beta(3, 7)))))
+  )
+  init <- meridianR:::.wb_initial_state(funnel_sales, "package:funnel_sales", cfg)
+  expect_true(init$mapping$funnel)
+  expect_equal(init$mapping$channels$channel, c("Video", "Search"))
+  expect_equal(names(init$scenarios), "a")
+  expect_equal(meridianR:::.wb_config_data(cfg)$source, "package:funnel_sales")
+  expect_equal(meridianR:::.wb_config_data(NULL, funnel = TRUE)$source, "package:funnel_sales")
+  skip_if_no_shiny()
+  expect_error(run_prior_workbench(config = meridian_config(kpi = "conversions", time = "week", geo = "region",
+                                                            channels = data.frame(channel = "TV", spend = "tv_spend")),
+                                   funnel = TRUE, launch.browser = FALSE), "single-stage")
+})
+
+test_that("the Mediator step is shown only in Stage 2", {
+  expect_false("mediator" %in% meridianR:::.wb_visible_steps(FALSE))
+  expect_equal(meridianR:::.wb_visible_steps(TRUE)[3:5], c("effect", "mediator", "baseline"))
+  skip_if_no_shiny()
+  withr::local_dir(withr::local_tempdir())
+  html <- as.character(meridianR:::.wb_ui(funnel_initial(), learn = TRUE))
+  expect_match(html, "Stage 1 \u00b7 Mediator model", fixed = TRUE)
+  expect_match(html, "3b Mediator", fixed = TRUE)
+  expect_match(html, "priors-alpha_om-custom", fixed = TRUE)
+})
+
+test_that("funnel truth follows the stage", {
+  m <- funnel_initial()$mapping
+  t1 <- meridianR:::.wb_truth(meridianR:::.wb_stage_mapping(m, "mediator"), "package:funnel_sales")
+  expect_equal(t1$channel, "Video")
+  expect_equal(t1$alpha, 0.6)
+  expect_true(is.na(t1$pct_of_contribution))
+  t2 <- meridianR:::.wb_truth(meridianR:::.wb_stage_mapping(m, "kpi"), "package:funnel_sales")
+  expect_equal(t2$channel, c("Video", "Search", "Social"))
+  expect_equal(attr(t2, "mediator")$alpha, 0.3)
+  expect_null(meridianR:::.wb_truth(meridianR:::.wb_stage_mapping(m, "kpi"), "package:sales"))
+  d <- meridianR:::.wb_truth_density(t2, list(contribution_om = prior_beta(3, 7), alpha_om = prior_beta(2, 2)))
+  expect_setequal(d$parameter, c("contribution_om", "alpha_om"))
+})
+
+test_that("funnel comparison helpers use each stage's priors", {
+  m <- funnel_initial()$mapping
+  s <- funnel_scenario(
+    mediator = config_scenario(spec = list(max_lag = 4), priors = list(alpha_m = prior_beta(1, 3))),
+    kpi = config_scenario(spec = list(max_lag = 6), priors = list(contribution_om = prior_beta(3, 7)))
+  )
+  e2 <- meridianR:::.wb_effective_priors(s$kpi, meridianR:::.wb_stage_mapping(m, "kpi"), funnel_sales)
+  expect_true(all(c("alpha_om", "contribution_om") %in% names(e2)))
+  expect_equal(e2$contribution_om, prior_beta(3, 7))
+  e1 <- meridianR:::.wb_effective_priors(s$mediator, meridianR:::.wb_stage_mapping(m, "mediator"), funnel_sales)
+  expect_false("alpha_om" %in% names(e1))
+  coef <- s$kpi
+  coef$spec$organic_media_prior_type <- "coefficient"
+  expect_true("beta_om" %in% names(meridianR:::.wb_effective_priors(coef, meridianR:::.wb_stage_mapping(m, "kpi"), funnel_sales)))
+
+  d <- meridianR:::.wb_compare_funnel_data(list(a = s, b = funnel_scenario()), m, funnel_sales)
+  expect_equal(levels(d$scenario), c("a", "b"))
+  expect_equal(max(d$lag[d$scenario == "a"]), 4L + 6L)
+  expect_equal(max(d$lag[d$scenario == "b"]), 8L + 8L)
+  expect_s3_class(meridianR:::.wb_compare_plot_curves(d, meridianR:::.wb_scenario_colors(c("a", "b")), "compounded"), "ggplot")
+  expect_s3_class(meridianR:::.wb_plot_funnel_adstock(s$mediator, s$kpi, m), "ggplot")
+
+  expect_true(meridianR:::.wb_same_any(s, s, m))
+  expect_false(meridianR:::.wb_same_any(s, funnel_scenario(), m))
+  expect_false(meridianR:::.wb_same_any(s, s$kpi, m))
+})
+
+test_that("the app edits both stages and returns a funnel configuration", {
+  skip_if_no_shiny()
+  got <- NULL
+  app <- meridianR:::.workbench_app(funnel_sales, source = "package:funnel_sales",
+                                    on_done = function(cfg) got <<- cfg, grace = 0)
+  shiny::testServer(app, {
+    expect_true(funnel())
+    expect_equal(stage(), "mediator")
+    expect_equal(channels(), "Video")
+    session$setInputs(`data-controls` = "generic_gqv", `data-mediator_controls` = "generic_gqv",
+                      `model-max_lag` = 4)
+    session$setInputs(stage = "kpi")
+    expect_equal(stage(), "kpi")
+    expect_equal(channels(), c("Video", "Search", "Social"))
+    expect_equal(stored$mediator$spec$max_lag, 4L)
+    session$setInputs(`model-max_lag` = 6, `priors-contribution_om-custom` = TRUE,
+                      `priors-contribution_om-family` = "Beta",
+                      `priors-contribution_om-p_concentration1` = 3, `priors-contribution_om-p_concentration0` = 7)
+    d <- scen_mod$draft()
+    expect_s3_class(d, "meridian_funnel_scenario")
+    expect_equal(d$mediator$spec$max_lag, 4L)
+    expect_equal(d$kpi$spec$max_lag, 6L)
+    expect_equal(d$kpi$priors$contribution_om, prior_beta(3, 7))
+    expect_null(d$mediator$priors$contribution_om)
+    expect_no_error(output$funnel_adstock)
+    expect_no_error(output$`priors-density_mediator`)
+
+    session$setInputs(`scenarios-save_name` = "brand30", `scenarios-save_new` = 1)
+    expect_equal(names(scen_mod$scenarios()), c("baseline", "brand30"))
+    expect_false(scen_mod$dirty())
+    cfg <- code_mod$config()
+    expect_s3_class(cfg, "meridian_funnel_config")
+    expect_equal(cfg$mediator_channels, "Video")
+    expect_equal(output$`code-code`, paste(config_code(cfg), collapse = "\n"))
+    for (out in c("scenarios-compare_density", "scenarios-compare_funnel", "scenarios-compare_table")) {
+      expect_no_error(output[[out]])
+    }
+    session$setInputs(done = 1)
+  })
+  expect_s3_class(got, "meridian_funnel_config")
+  expect_equal(got$scenarios$brand30$kpi$priors$contribution_om, prior_beta(3, 7))
+  expect_equal(got$data$controls, "generic_gqv")
+})
+
+test_that("switching the model type starts a fresh scenario list", {
+  skip_if_no_shiny()
+  app <- meridianR:::.workbench_app(funnel_sales, source = "package:funnel_sales", on_done = function(cfg) NULL, grace = 0)
+  shiny::testServer(app, {
+    session$setInputs(`model-max_lag` = 4)
+    session$setInputs(`scenarios-save_name` = "short", `scenarios-save_new` = 1)
+    # Other Data-tab edits keep the scenarios; only the model type resets them.
+    session$setInputs(`data-controls` = "generic_gqv", `data-funnel` = "funnel")
+    expect_equal(names(scen_mod$scenarios()), c("baseline", "short"))
+    session$setInputs(`data-funnel` = "single")
+    expect_false(funnel())
+    expect_equal(names(scen_mod$scenarios()), "baseline")
+    expect_s3_class(scen_mod$scenarios()$baseline, "meridian_config_scenario")
+    expect_s3_class(code_mod$config(), "meridian_config")
+    session$setInputs(`data-funnel` = "funnel")
+    expect_s3_class(scen_mod$scenarios()$baseline, "meridian_funnel_scenario")
+    expect_equal(stage(), "mediator")
+  })
+})
+
+test_that(".wb_run_check() checks both stages and splits prior ROI", {
+  skip_if_no_meridian()
+  testthat::skip_if(numeric_version(as.character(meridian_version())) < numeric_version("2.2.0"),
+                    "Full-funnel analysis needs Meridian 2.2 or later")
+  cfg <- funnel_config(
+    kpi = "conversions", mediator = "bgqv", time = "week", geo = "geo",
+    channels = data.frame(channel = c("Video", "Search"), spend = c("video_spend", "search_spend")),
+    mediator_channels = "Video", revenue_per_kpi = "revenue_per_conversion",
+    scenarios = list(a = funnel_scenario(
+      mediator = config_scenario(spec = list(max_lag = 2, knots = 4)),
+      kpi = config_scenario(spec = list(max_lag = 2, knots = 4), priors = list(contribution_om = prior_beta(3, 7)))
+    )),
+    check = list(n_draws = 20, seed = 1)
+  )
+  res <- meridianR:::.wb_run_check(funnel_sales, cfg)
+  expect_true(res$funnel)
+  expect_named(res$stages, c("mediator", "kpi"))
+  expect_setequal(unique(res$stages$mediator$metrics$channel), c("Video", "All Channels"))
+  expect_s3_class(res$decomposition, "tbl_df")
+  expect_equal(res$decomposition$mean[res$decomposition$channel == "Search" & res$decomposition$effect == "indirect"], 0)
+  one <- meridianR:::.wb_stage_result(res, "mediator")
+  expect_identical(one$metrics, res$stages$mediator$metrics)
+  expect_equal(one$check$n_draws, 20L)
   expect_false(any(vapply(res, inherits, logical(1), "python.builtin.object")))
 })

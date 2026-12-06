@@ -74,7 +74,7 @@
     config <- shiny::reactive({
       args <- config_args()
       args$fit <- fit()
-      do.call(meridian_config, args)
+      do.call(.wb_build_config, args)
     })
     checked <- shiny::reactive({
       cfg <- tryCatch(config(), error = function(e) e)

@@ -95,15 +95,22 @@ check_full_funnel_analyzer <- function(x, call = rlang::caller_env()) {
 #' @rdname full_funnel_analyzer
 #' @param analyzer A `meridian_full_funnel_analyzer`.
 #' @param confidence_level Width of the credible intervals.
+#' @param use_posterior Use posterior draws (the default) or prior draws? With
+#'   `FALSE`, both stages need only [sample_prior()] with the same number of
+#'   draws, so the decomposition shows what the priors imply before any MCMC.
 #' @return `full_funnel_roi()` returns a tibble with one row per paid channel
 #'   and effect (`"indirect"`, `"remaining"`, `"total"`) and the columns
 #'   `mean`, `ci_lo`, and `ci_hi`. It is Meridian's `compute_roi_decomposition()`
 #'   in long form: ROI is incremental outcome (revenue when `revenue_per_kpi` is
-#'   available, otherwise KPI) divided by total spend, per posterior draw.
+#'   available, otherwise KPI) divided by total spend, per draw. For prior draws
+#'   the same ratio is computed in R from the analyzer's prior incremental
+#'   outcome.
 #' @export
-full_funnel_roi <- function(analyzer, confidence_level = 0.9) {
+full_funnel_roi <- function(analyzer, confidence_level = 0.9, use_posterior = TRUE) {
   check_full_funnel_analyzer(analyzer)
   check_level(confidence_level)
+  if (!is_flag(use_posterior)) cli::cli_abort("{.arg use_posterior} must be TRUE or FALSE.")
+  if (!use_posterior) return(full_funnel_prior_roi(analyzer, confidence_level))
   res <- tryCatch(
     reticulate::py_to_r(full_funnel_module()$compute_roi_decomposition(
       analyzer, confidence_level = confidence_level
@@ -131,33 +138,21 @@ full_funnel_roi <- function(analyzer, confidence_level = 0.9) {
 #' @param effect_type `"total"`, `"indirect"` (through the mediators), or
 #'   `"remaining"` (Stage 2's own effect).
 #' @param use_kpi Report KPI units instead of revenue?
-#' @param draws Return one row per posterior draw instead of a summary?
+#' @param draws Return one row per draw instead of a summary?
 #' @return `full_funnel_incremental()` returns a tibble of incremental outcome
 #'   for each paid channel, summed over geos and time: `channel`, `metric`
 #'   (`mean`, `median`, `ci_lo`, `ci_hi`) and `incremental_outcome`, or with
 #'   `draws = TRUE` one row per `chain`, `draw` and `channel`.
 #' @export
 full_funnel_incremental <- function(analyzer, effect_type = c("total", "indirect", "remaining"),
-                                    use_kpi = FALSE, confidence_level = 0.9, draws = FALSE) {
+                                    use_kpi = FALSE, confidence_level = 0.9, draws = FALSE,
+                                    use_posterior = TRUE) {
   check_full_funnel_analyzer(analyzer)
   effect_type <- match.arg(effect_type)
   check_level(confidence_level)
-  x <- tryCatch(
-    analyzer$incremental_outcome(
-      effect_type = effect_type, use_kpi = use_kpi, include_non_paid_channels = FALSE
-    ),
-    error = function(e) cli::cli_abort("Could not compute the full-funnel incremental outcome.", parent = e)
-  )
-  np <- reticulate::import("numpy", convert = FALSE)
-  arr <- reticulate::py_to_r(np$asarray(x)) # chain x draw x channel
-  channels <- as.character(reticulate::py_to_r(analyzer$model_context$input_data$get_all_paid_channels()))
-  d <- dim(arr)
-  long <- tibble::tibble(
-    chain = rep(rep(seq_len(d[1]), times = d[2]), times = d[3]),
-    draw = rep(rep(seq_len(d[2]), each = d[1]), times = d[3]),
-    channel = rep(channels, each = d[1] * d[2]),
-    incremental_outcome = as.vector(arr)
-  )
+  if (!is_flag(use_posterior)) cli::cli_abort("{.arg use_posterior} must be TRUE or FALSE.")
+  long <- full_funnel_draws(analyzer, effect_type, use_kpi, use_posterior)
+  channels <- unique(long$channel)
   if (isTRUE(draws)) return(long)
   a <- (1 - confidence_level) / 2
   do.call(rbind, lapply(channels, function(ch) {
@@ -170,4 +165,53 @@ full_funnel_incremental <- function(analyzer, effect_type = c("total", "indirect
                               stats::quantile(v, 1 - a, names = FALSE))
     )
   }))
+}
+
+# Incremental outcome per draw and paid channel, summed over geos and time.
+full_funnel_draws <- function(analyzer, effect_type, use_kpi = FALSE, use_posterior = TRUE,
+                              call = rlang::caller_env()) {
+  x <- tryCatch(
+    analyzer$incremental_outcome(
+      effect_type = effect_type, use_kpi = use_kpi, use_posterior = use_posterior,
+      include_non_paid_channels = FALSE
+    ),
+    error = function(e) {
+      cli::cli_abort("Could not compute the full-funnel incremental outcome.", parent = e, call = call)
+    }
+  )
+  np <- reticulate::import("numpy", convert = FALSE)
+  arr <- reticulate::py_to_r(np$asarray(x)) # chain x draw x channel
+  channels <- as.character(reticulate::py_to_r(analyzer$model_context$input_data$get_all_paid_channels()))
+  d <- dim(arr)
+  tibble::tibble(
+    chain = rep(rep(seq_len(d[1]), times = d[2]), times = d[3]),
+    draw = rep(rep(seq_len(d[2]), each = d[1]), times = d[3]),
+    channel = rep(channels, each = d[1] * d[2]),
+    incremental_outcome = as.vector(arr)
+  )
+}
+
+# compute_roi_decomposition() for prior draws: incremental outcome over total
+# spend per draw, summarized by the mean and an equal-tailed interval.
+full_funnel_prior_roi <- function(analyzer, confidence_level) {
+  np <- reticulate::import("numpy", convert = FALSE)
+  spend <- reticulate::py_to_r(np$asarray(analyzer$model_context$total_spend))
+  spend <- if (is.null(dim(spend))) as.double(spend) else colSums(matrix(spend, ncol = utils::tail(dim(spend), 1)))
+  parts <- lapply(c(indirect = "indirect", remaining = "remaining"), function(k) {
+    full_funnel_draws(analyzer, k, use_posterior = FALSE)
+  })
+  channels <- unique(parts$indirect$channel)
+  roi <- lapply(parts, function(p) p$incremental_outcome / spend[match(p$channel, channels)])
+  roi$total <- roi$indirect + roi$remaining
+  a <- (1 - confidence_level) / 2
+  out <- do.call(rbind, lapply(channels, function(ch) {
+    i <- parts$indirect$channel == ch
+    do.call(rbind, lapply(c("indirect", "remaining", "total"), function(k) {
+      v <- roi[[k]][i]
+      tibble::tibble(channel = ch, effect = k, mean = mean(v),
+                     ci_lo = stats::quantile(v, a, names = FALSE),
+                     ci_hi = stats::quantile(v, 1 - a, names = FALSE))
+    }))
+  }))
+  out
 }

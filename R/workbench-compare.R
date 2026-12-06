@@ -31,6 +31,9 @@
   type <- scenario$spec$media_prior_type %||% "roi"
   fields <- c(.wb_effect_fields[[type]], .wb_shape_fields,
               intersect(.wb_advanced_fields, names(scenario$priors)))
+  if (!is.null(mapping$organic)) {
+    fields <- c(fields, .wb_mediator_fields(scenario$spec$organic_media_prior_type))
+  }
   rewrite <- NULL
   if (identical(type, "roi") && is.null(scenario$priors$roi_m) &&
       identical(mapping$kpi_type, "non_revenue") && is.null(mapping$revenue_per_kpi) &&
@@ -79,6 +82,71 @@
   out$panel <- factor(out$panel, levels = unique(out$panel))
   out$scenario <- factor(out$scenario, levels = names(scenarios))
   out
+}
+
+# Compounded carryover of the indirect path for full-funnel scenarios: each
+# Stage 1 channel's alpha_m (with that stage's max_lag and decay) followed by
+# the mediator's Stage 2 alpha_om.
+.wb_compare_funnel_data <- function(scenarios, mapping, data) {
+  m1 <- .wb_stage_mapping(mapping, "mediator")
+  m2 <- .wb_stage_mapping(mapping, "kpi")
+  rows <- lapply(names(scenarios), function(nm) {
+    d <- .wb_funnel_adstock_data(scenarios[[nm]]$mediator, scenarios[[nm]]$kpi, m1, m2, data)
+    d <- d[d$path == "compounded", ]
+    d$scenario <- nm
+    d
+  })
+  out <- do.call(rbind, rows)
+  out$path <- NULL
+  out$scenario <- factor(out$scenario, levels = names(scenarios))
+  out$channel <- factor(out$channel, levels = unique(out$channel))
+  out
+}
+
+# implied_funnel_adstock() for one pair of stage scenarios, channel by channel
+# so each Stage 1 channel keeps its own decay.
+.wb_funnel_adstock_data <- function(s1, s2, m1, m2, data) {
+  ch <- m1$channels$channel
+  e1 <- .wb_effective_priors(s1, m1, data)
+  e2 <- .wb_effective_priors(s2, m2, data)
+  alpha <- .wb_expand_dist(e1$alpha_m, ch)
+  decay <- s1$spec$adstock_decay_spec %||% "geometric"
+  decay <- if (is.list(decay) || length(decay) > 1L) unlist(decay)[ch] else rep(decay, length(ch))
+  decay[is.na(decay)] <- "geometric"
+  decay_om <- s2$spec$adstock_decay_spec %||% "geometric"
+  decay_om <- if (is.list(decay_om)) unlist(decay_om)[[m2$organic]] %||% "geometric" else decay_om[[1]]
+  rows <- lapply(seq_along(ch), function(j) {
+    a <- alpha
+    if (dist_length(a) > 1L) a$params <- lapply(a$params, function(v) unname(v[[j]]))
+    implied_funnel_adstock(
+      a, e2$alpha_om %||% default_prior("alpha_om"),
+      max_lag = s1$spec$max_lag %||% 8L, max_lag_om = s2$spec$max_lag %||% 8L,
+      decay = decay[[j]], decay_om = decay_om, channels = ch[[j]], seed = 1L
+    )
+  })
+  do.call(rbind, rows)
+}
+
+# The guided Mediator step's plot: compounded carryover for the draft.
+.wb_plot_funnel_adstock <- function(s1, s2, mapping, data = NULL) {
+  m1 <- .wb_stage_mapping(mapping, "mediator")
+  m2 <- .wb_stage_mapping(mapping, "kpi")
+  d <- .wb_funnel_adstock_data(s1, s2, m1, m2, data)
+  d$channel <- factor(d$channel, levels = unique(d$channel))
+  cols <- c("media -> mediator" = meridian_colors[5], "mediator -> KPI" = meridian_colors[4],
+            compounded = .wb_compare_palette[[1]])
+  comp <- d[d$path == "compounded", ]
+  ggplot(d, aes(x = .data$lag, y = .data$median, colour = .data$path)) +
+    geom_ribbon(data = comp, aes(ymin = .data$lower, ymax = .data$upper), fill = .wb_compare_palette[[1]],
+                alpha = 0.15, colour = NA) +
+    geom_line(aes(linewidth = .data$path)) +
+    scale_colour_manual(values = cols, name = NULL) +
+    scale_linewidth_manual(values = c("media -> mediator" = 0.6, "mediator -> KPI" = 0.6, compounded = 1.1), name = NULL) +
+    (if (length(levels(d$channel)) > 1L) facet_wrap(~channel) else NULL) +
+    labs(x = "Periods after exposure", y = "Weight (sums to 1)",
+         subtitle = "Prior medians; band: 90% interval of the compounded path") +
+    theme_meridian() +
+    theme(legend.position = "bottom")
 }
 
 # Line widths that shrink with scenario order, so a later scenario drawn on
@@ -168,9 +236,11 @@
   out
 }
 
-.wb_compare_plot_curves <- function(d, colors, kind = c("adstock", "hill"), truth = NULL, observed = NULL) {
+.wb_compare_plot_curves <- function(d, colors, kind = c("adstock", "hill", "compounded"), truth = NULL,
+                                    observed = NULL) {
   kind <- match.arg(kind)
-  x <- if (identical(kind, "adstock")) "lag" else "media_units"
+  x <- if (identical(kind, "hill")) "media_units" else "lag"
+  if (identical(kind, "compounded")) truth <- NULL
   p <- ggplot(d, aes(x = .data[[x]])) +
     geom_ribbon(aes(ymin = .data$lower, ymax = .data$upper, fill = .data$scenario), alpha = 0.12) +
     geom_line(aes(y = .data$median, colour = .data$scenario, linewidth = .data$scenario)) +
@@ -206,8 +276,9 @@
   p +
     (if (multi) facet_wrap(~channel) else NULL) +
     labs(
-      x = if (identical(kind, "adstock")) "Periods after exposure" else "Media units (1 = channel's median level)",
-      y = if (identical(kind, "adstock")) "Weight relative to lag 0" else "Share of maximum effect",
+      x = if (identical(kind, "hill")) "Media units (1 = channel's median level)" else "Periods after exposure",
+      y = switch(kind, adstock = "Weight relative to lag 0", hill = "Share of maximum effect",
+                 compounded = "Weight (sums to 1)"),
       subtitle = paste0("Median and 90% interval per scenario",
                         if (!is.null(truth)) "; dashed: the simulation's curve" else "")
     ) +

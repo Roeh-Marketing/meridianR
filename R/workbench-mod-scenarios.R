@@ -1,7 +1,9 @@
 # Workbench scenarios module: the scenario bar in the sidebar (select and
 # delete), saving in the guided tab's last step, and the Compare tab. The
 # guided Priors tab edits a draft of the selected scenario; saving writes the
-# draft back under its name or a new one.
+# draft back under its name or a new one. A scenario is a config_scenario(),
+# or in full-funnel mode a funnel_scenario() holding one per stage; the main
+# server supplies the draft, how to load a scenario and how to compare two.
 
 .wb_scenarios_sidebar_ui <- function(id, initial) {
   ns <- shiny::NS(id)
@@ -59,7 +61,14 @@
           bslib::card_header("Scenarios to compare"),
           shiny::selectizeInput(ns("compare_set"), NULL, choices = NULL, multiple = TRUE,
                                 options = list(maxItems = 5, placeholder = "Pick up to five")),
-          shiny::p(class = "wb-hint", "Up to five saved scenarios. Colours stay with each scenario.")
+          shiny::p(class = "wb-hint", "Up to five saved scenarios. Colours stay with each scenario."),
+          shiny::conditionalPanel(
+            "output.funnel_mode", 
+            shiny::radioButtons(ns("compare_stage"), "Stage", inline = TRUE,
+                                choices = c("Stage 1 (mediator)" = "mediator", "Stage 2 (KPI)" = "kpi"),
+                                selected = "kpi"),
+            shiny::p(class = "wb-hint", "Priors, curves, the table and the prior check show this stage.")
+          )
         ),
         bslib::card(bslib::card_header("Saved scenarios"), shiny::uiOutput(ns("list")))
       ),
@@ -69,6 +78,13 @@
         bslib::nav_panel("Priors", shiny::plotOutput(ns("compare_density"), height = 520)),
         bslib::nav_panel("Carryover", shiny::plotOutput(ns("compare_adstock"), height = 460)),
         bslib::nav_panel("Saturation", shiny::plotOutput(ns("compare_hill"), height = 460)),
+        bslib::nav_panel(
+          "Compounded carryover",
+          shiny::p(class = "wb-hint",
+            "Full-funnel models only: the carryover of the indirect path, Stage 1 adstock followed by",
+            "the mediator's Stage 2 adstock. Weights sum to 1, so the curves show when the effect arrives."),
+          shiny::plotOutput(ns("compare_funnel"), height = 420)
+        ),
         bslib::nav_panel(
           "Prior check",
           shiny::p(class = "wb-hint",
@@ -133,8 +149,8 @@
   isTRUE(all.equal(.wb_canonical_scenario(a, channels), .wb_canonical_scenario(b, channels)))
 }
 
-.wb_scenarios_server <- function(id, initial, spec, priors, channels, load_spec, load_priors,
-                                 run_check, learn, truth, data, mapping) {
+.wb_scenarios_server <- function(id, initial, draft_core, same, load_scenario, run_check, learn,
+                                 data, mapping, source) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
     scenarios <- shiny::reactiveVal(initial$scenarios)
@@ -144,12 +160,12 @@
 
     draft <- shiny::reactive({
       notes <- trimws(input$notes %||% "")
-      config_scenario(spec = spec(), priors = priors(), notes = if (nzchar(notes)) notes else NULL)
+      .wb_with_notes(draft_core(), if (nzchar(notes)) notes else NULL)
     })
     dirty <- shiny::reactive({
       d <- tryCatch(draft(), error = function(e) NULL)
       saved <- scenarios()[[selected()]]
-      is.null(d) || is.null(saved) || !.wb_same_scenario(d, saved, channels())
+      is.null(d) || is.null(saved) || !same(d, saved)
     })
 
     output$dirty <- shiny::renderUI({
@@ -171,8 +187,7 @@
 
     load <- function(name) {
       s <- scenarios()[[name]]
-      load_spec(s$spec)
-      load_priors(s$priors)
+      load_scenario(s)
       shiny::updateTextAreaInput(session, "notes", value = s$notes %||% "")
     }
     save <- function(name = shiny::isolate(selected())) {
@@ -189,6 +204,14 @@
     refresh_choices <- function() {
       shiny::updateSelectInput(session, "scenario", choices = names(scenarios()), selected = selected())
       shiny::updateTextInput(session, "save_name", value = .wb_free_scenario_name(names(scenarios())))
+    }
+    # Start over with one blank scenario (used when the model type changes).
+    reset <- function(blank) {
+      scenarios(list(baseline = blank))
+      selected("baseline")
+      compared(NULL)
+      refresh_choices()
+      load("baseline")
     }
 
     shiny::observeEvent(input$save_new, {
@@ -280,37 +303,51 @@
       known_names <<- all
       shiny::updateSelectizeInput(session, "compare_set", choices = all, selected = keep)
     })
-    compare_set <- shiny::reactive({
+    compare_full <- shiny::reactive({
       all <- scenarios()
       chosen <- intersect(input$compare_set %||% utils::head(names(all), 5L), names(all))
       shiny::validate(shiny::need(length(chosen), "Pick at least one saved scenario to compare."))
       all[utils::head(chosen, 5L)]
     })
-    colors <- shiny::reactive({
-      .wb_selection_colors(names(scenarios()), names(compare_set()))
+    funnel <- shiny::reactive(isTRUE(mapping()$funnel))
+    compare_stage <- shiny::reactive(if (funnel()) input$compare_stage %||% "kpi" else "kpi")
+    stage_mapping <- shiny::reactive(.wb_stage_mapping(mapping(), compare_stage()))
+    # The compared scenarios for the stage on show.
+    compare_set <- shiny::reactive({
+      set <- compare_full()
+      if (!funnel()) return(set)
+      lapply(set, `[[`, compare_stage())
     })
-    known <- shiny::reactive(if (isTRUE(learn())) truth() else NULL)
+    colors <- shiny::reactive({
+      .wb_selection_colors(names(scenarios()), names(compare_full()))
+    })
+    known <- shiny::reactive(if (isTRUE(learn())) .wb_truth(stage_mapping(), source()) else NULL)
 
     output$compare_density <- shiny::renderPlot({
-      d <- .wb_compare_density_data(compare_set(), mapping(), data())
+      d <- .wb_compare_density_data(compare_set(), stage_mapping(), data())
       .wb_compare_plot_density(d, colors(), truth = known())
     }, res = 96)
     output$compare_adstock <- shiny::renderPlot({
-      d <- .wb_compare_curves_data(compare_set(), mapping(), data(), "adstock")
+      d <- .wb_compare_curves_data(compare_set(), stage_mapping(), data(), "adstock")
       .wb_compare_plot_curves(d, colors(), "adstock", truth = known())
     }, res = 96)
     output$compare_hill <- shiny::renderPlot({
-      d <- .wb_compare_curves_data(compare_set(), mapping(), data(), "hill")
+      d <- .wb_compare_curves_data(compare_set(), stage_mapping(), data(), "hill")
       .wb_compare_plot_curves(d, colors(), "hill", truth = known(),
-                              observed = .wb_media_units(data(), mapping()))
+                              observed = .wb_media_units(data(), stage_mapping()))
+    }, res = 96)
+    output$compare_funnel <- shiny::renderPlot({
+      shiny::validate(shiny::need(funnel(), "Choose a full-funnel model on the Data tab to see compounded carryover."))
+      d <- .wb_compare_funnel_data(compare_full(), mapping(), data())
+      .wb_compare_plot_curves(d, colors(), "compounded")
     }, res = 96)
     output$compare_table <- shiny::renderTable(
-      .wb_compare_table(compare_set(), mapping(), data()),
+      .wb_compare_table(compare_set(), stage_mapping(), data()),
       striped = TRUE, spacing = "s"
     )
 
     shiny::observeEvent(input$compare, {
-      compared(lapply(compare_set(), run_check))
+      compared(lapply(compare_full(), run_check))
     })
     output$compare_status <- shiny::renderUI({
       res <- compared()
@@ -326,14 +363,24 @@
       shiny::req(res)
       ok <- Filter(function(r) !is.null(r$result), res)
       shiny::req(length(ok))
+      ok <- lapply(ok, function(r) list(result = .wb_stage_result(r$result, compare_stage())))
       .wb_compare_check_plot(ok, input$metric %||% "pct_of_contribution",
                              .wb_selection_colors(names(scenarios()), names(ok)),
                              truth = known())
     }, res = 96)
 
     list(draft = draft, scenarios = scenarios, selected = selected, dirty = dirty,
-         save = function() save())
+         save = function() save(), reset = reset)
   })
+}
+
+# Attach notes to a scenario of either kind.
+.wb_with_notes <- function(core, notes) {
+  if (inherits(core, "meridian_funnel_scenario")) {
+    funnel_scenario(mediator = core$mediator, kpi = core$kpi, notes = notes)
+  } else {
+    config_scenario(spec = core$spec, priors = core$priors, notes = notes)
+  }
 }
 
 .wb_compare_check_plot <- function(results, metric, colors, truth = NULL) {
@@ -358,6 +405,7 @@
       data.frame(channel = truth$channel, value = truth$pct_of_contribution),
       data.frame(channel = "All Channels", value = sum(truth$pct_of_contribution))
     )
+    tr <- tr[!is.na(tr$value), , drop = FALSE]
     tr$channel <- factor(tr$channel, levels = channels)
     p <- p + geom_vline(data = tr, aes(xintercept = .data$value), linetype = "dashed", colour = "grey20")
   }
