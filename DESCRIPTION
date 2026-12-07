@@ -28,6 +28,8 @@ Imports:
     tibble
 Suggests:
     bslib (>= 0.9.0),
+    dagitty,
+    ggdag,
     knitr,
     later,
     rmarkdown,

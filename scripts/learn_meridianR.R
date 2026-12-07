@@ -7,7 +7,8 @@
 #  up in the editor outline.
 #
 #  What you will see:
-#    1. The sample data, and how it becomes Meridian input data
+#    1. The sample data, a causal map of it (which controls belong in the
+#       model, and why the time baseline matters), and Meridian input data
 #    2. EVERY prior Meridian uses: what it is, its default, and what it looks
 #       like, including the adstock (carryover) and Hill (saturation) priors
 #    3. What Meridian *actually* uses for this dataset (it rewrites some priors)
@@ -96,6 +97,60 @@ ggplot(spend_long, aes(week, spend, colour = channel)) +
   labs(title = "Weekly media spend (all regions)", x = NULL, y = "Spend")
 
 colSums(sales[c("tv_spend", "search_spend")]) # total spend by channel
+
+
+# ---- 1b. A causal map: which controls belong in the model? --------------------
+#
+# Adding every available variable as a control can BIAS an MMM. A causal map (a
+# directed acyclic graph, DAG) writes down what causes what, and dagitty then
+# tells you which variables the model must condition on:
+#   * confounders (cause both a channel and the KPI): include them;
+#   * mediators (on the path channel -> KPI) and colliders (caused by both):
+#     leave them out, or the channel's effect is biased.
+# One Meridian model is ONE regression: for each channel it conditions on every
+# other channel, the controls, and the time baseline (knots + geo intercepts).
+# check_controls() asks, channel by channel, whether that set is valid.
+#
+# What we assume about `sales` (true here, since it is simulated):
+#   * TV and Search spend follow the season, and the season drives conversions:
+#     time (trend + seasonality) confounds both channels;
+#   * price affects conversions but not spend: not a confounder, but a useful
+#     "precision" control that soaks up KPI noise.
+# Needs the dagitty and ggdag packages: install.packages(c("dagitty", "ggdag"))
+
+dag <- mmm_dag(
+  kpi = "conversions", channels = c("TV", "Search"), controls = "price_index",
+  TV ~ time, Search ~ time
+)
+ggdag::ggdag(dag, text = FALSE, use_labels = "name") + ggdag::theme_dag()
+
+# Which variables does TV's effect need? dagitty answers from the map alone.
+dagitty::adjustmentSets(dag, exposure = "TV", outcome = "conversions")
+# { time }: the season must be accounted for. Meridian's baseline does that,
+# which is one reason the number of knots matters (section 3b): too few
+# knots and the baseline can't follow the season, leaving it confounded.
+
+check_controls(dag)   # both channels: ok
+
+# What if the model had no time baseline and the season were unobserved?
+check_controls(mmm_dag(
+  kpi = "conversions", channels = c("TV", "Search"),
+  TV ~ season, Search ~ season, conversions ~ season,
+  latent = "season", time = FALSE
+))
+# Not identifiable: the season opens a back-door path we cannot block.
+
+# A tempting but bad control: website visits are CAUSED by TV and drive
+# conversions. Conditioning on them removes part of TV's effect.
+check_controls(mmm_dag(
+  kpi = "conversions", channels = c("TV", "Search"), controls = c("price_index", "site_visits"),
+  TV ~ time, Search ~ time, site_visits ~ TV + Search
+))
+# Both channels flagged: site_visits is a mediator. Keep it out of `controls`.
+#
+# The same tools explain the full-funnel model (scripts/learn_full_funnel.R):
+# branded search is a mediator for Video AND a confounder for Search, so no
+# single set of controls works for both.
 
 
 # ---- 2. Build Meridian input data -------------------------------------------
