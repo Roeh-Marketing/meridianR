@@ -76,7 +76,11 @@ informed <- prior_beta(c(TV = 3, Search = 2), c(TV = 20, Search = 30))
 plot_prior_density(list(contribution_m = informed))
 ```
 
-![](choosing-priors_files/figure-html/unnamed-chunk-5-1.png)
+![Prior densities for the share of conversions each channel drives. TV's
+Beta(3, 20) prior peaks near 10% with a mean of about 13%; Search's
+Beta(2, 30) prior peaks lower with a mean of about 6%. A dashed curve
+shows Meridian's default Beta(1, 99), concentrated near
+1%.](choosing-priors_files/figure-html/contribution-density-1.png)
 
 The dashed line is Meridian’s default contribution prior, Beta(1, 99),
 which puts each channel near 1% of the KPI.
@@ -96,7 +100,12 @@ truth_alpha <- c(TV = 0.55, Search = 0.30)
 plot_implied_adstock(prior_uniform(0, 1), max_lag = 8, truth = truth_alpha, seed = 1)
 ```
 
-![](choosing-priors_files/figure-html/unnamed-chunk-6-1.png)
+![Adstock decay curves implied by Meridian's default Uniform(0, 1) prior
+on alpha, over lags 0 to 8. The median weight halves roughly every
+period, and the 90% band runs from almost no carryover to a weight still
+near 0.7 at lag 8. Two dashed curves show the decay rates used to
+simulate sales, 0.55 for TV and 0.30 for Search, both inside the
+band.](choosing-priors_files/figure-html/adstock-priors-1.png)
 
 ``` r
 
@@ -104,7 +113,11 @@ plot_implied_adstock(prior_beta(c(TV = 1, Search = 1), c(TV = 3, Search = 3)),
                      max_lag = 8, truth = truth_alpha, seed = 1)
 ```
 
-![](choosing-priors_files/figure-html/unnamed-chunk-6-2.png)
+![Adstock decay curves implied by a Beta(1, 3) prior on alpha, one panel
+each for TV and Search. The band is much narrower and favours short
+carryover, with most weight in the first two or three periods. The
+dashed simulation curves sit near the upper part of the band, more so
+for TV.](choosing-priors_files/figure-html/adstock-priors-2.png)
 
 [`adstock_weights()`](https://roeh-marketing.github.io/meridianR/reference/adstock_weights.md)
 gives the exact weights, for example to compare geometric and binomial
@@ -131,14 +144,22 @@ ec <- prior_truncated_normal(0.8, 0.8, 0.1, 10)
 plot_implied_hill(ec, seed = 1)
 ```
 
-![](choosing-priors_files/figure-html/unnamed-chunk-8-1.png)
+![Hill saturation curves implied by Meridian's default half-saturation
+prior with the slope fixed at 1, over media levels from 0 to 4 times the
+channel median. All curves are concave: the effect rises fastest at low
+media levels, and the median curve reaches half its maximum near the
+channel's median
+level.](choosing-priors_files/figure-html/hill-priors-1.png)
 
 ``` r
 
 plot_implied_hill(ec, slope = prior_lognormal(0.7, 0.4), seed = 1)
 ```
 
-![](choosing-priors_files/figure-html/unnamed-chunk-8-2.png)
+![The same half-saturation prior with a LogNormal(0.7, 0.4) slope prior.
+Slopes above 1 make S-shaped curves possible, so the median curve starts
+flatter and rises more steeply, and the band is wider at low media
+levels.](choosing-priors_files/figure-html/hill-priors-2.png)
 
 ## Prior checks before fitting
 
