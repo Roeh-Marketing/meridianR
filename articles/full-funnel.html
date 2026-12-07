@@ -46,6 +46,7 @@
     <li><a class="dropdown-item" href="../articles/data-input.html">Mapping your data</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Building a model</h6></li>
+    <li><a class="dropdown-item" href="../articles/causal-maps.html">Causal maps for choosing controls</a></li>
     <li><a class="dropdown-item" href="../articles/fit-and-compare.html">Fitting, diagnostics and comparing scenarios</a></li>
     <li><a class="dropdown-item" href="../articles/analysis.html">Analyzing a fitted model</a></li>
     <li><a class="dropdown-item" href="../articles/configurations.html">Configurations and reproducible scripts</a></li>
@@ -127,6 +128,55 @@ under-credited. Neither model separates direct from indirect
 effects.</p>
 </div>
 <div class="section level2">
+<h2 id="what-the-causal-map-says">What the causal map says<a class="anchor" aria-label="anchor" href="#what-the-causal-map-says"></a>
+</h2>
+<p>A causal map makes the argument precise (see <a href="causal-maps.html">Causal maps for choosing controls</a>). Write
+down the assumptions; for <code>funnel_sales</code> they hold by
+construction:</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">dag</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/mmm_dag.html">mmm_dag</a></span><span class="op">(</span></span>
+<span>  kpi <span class="op">=</span> <span class="st">"conversions"</span>, channels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Video"</span>, <span class="st">"Search"</span>, <span class="st">"Social"</span><span class="op">)</span>, controls <span class="op">=</span> <span class="st">"generic_gqv"</span>,</span>
+<span>  mediator <span class="op">=</span> <span class="st">"bgqv"</span>, mediator_channels <span class="op">=</span> <span class="st">"Video"</span>, mediator_controls <span class="op">=</span> <span class="st">"generic_gqv"</span>,</span>
+<span>  <span class="va">bgqv</span> <span class="op">~</span> <span class="va">brand_news</span>, <span class="va">Search</span> <span class="op">~</span> <span class="va">brand_news</span> <span class="op">+</span> <span class="va">generic_gqv</span>, <span class="va">generic_gqv</span> <span class="op">~</span> <span class="va">time</span>,</span>
+<span>  latent <span class="op">=</span> <span class="st">"brand_news"</span>   <span class="co"># brand "news" (PR, word of mouth) is unobserved</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu">ggdag</span><span class="fu">::</span><span class="fu"><a href="https://r-causal.github.io/ggdag/reference/ggdag.html" class="external-link">ggdag</a></span><span class="op">(</span><span class="va">dag</span>, text <span class="op">=</span> <span class="cn">FALSE</span>, use_labels <span class="op">=</span> <span class="st">"name"</span><span class="op">)</span> <span class="op">+</span> <span class="fu">ggdag</span><span class="fu">::</span><span class="fu"><a href="https://r-causal.github.io/ggdag/reference/theme_dag_blank.html" class="external-link">theme_dag</a></span><span class="op">(</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu">dagitty</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/dagitty/man/adjustmentSets.html" class="external-link">adjustmentSets</a></span><span class="op">(</span><span class="va">dag</span>, exposure <span class="op">=</span> <span class="st">"Video"</span>, outcome <span class="op">=</span> <span class="st">"conversions"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; {}</span></span>
+<span><span class="fu">dagitty</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/dagitty/man/adjustmentSets.html" class="external-link">adjustmentSets</a></span><span class="op">(</span><span class="va">dag</span>, exposure <span class="op">=</span> <span class="st">"Search"</span>, outcome <span class="op">=</span> <span class="st">"conversions"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; { Video, bgqv, generic_gqv, time }</span></span></code></pre></div>
+<p>Video’s total effect needs no adjustment for <code>bgqv</code>, and
+must not have one: <code>bgqv</code> is the path Video works through.
+Search’s effect needs <code>bgqv</code>, because brand interest drives
+both Search spend and conversions. It also needs Video, because
+<code>bgqv</code> is caused by Video too. A single-stage model is one
+regression, so it can’t satisfy both, and <code><a href="../reference/mmm_dag.html">check_controls()</a></code>
+shows the two tempting versions each fail for one channel:</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">single</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/mmm_dag.html">mmm_dag</a></span><span class="op">(</span></span>
+<span>  kpi <span class="op">=</span> <span class="st">"conversions"</span>, channels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Video"</span>, <span class="st">"Search"</span>, <span class="st">"Social"</span><span class="op">)</span>, controls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"generic_gqv"</span>, <span class="st">"bgqv"</span><span class="op">)</span>,</span>
+<span>  <span class="va">bgqv</span> <span class="op">~</span> <span class="va">Video</span> <span class="op">+</span> <span class="va">brand_news</span> <span class="op">+</span> <span class="va">generic_gqv</span> <span class="op">+</span> <span class="va">time</span>, <span class="va">Search</span> <span class="op">~</span> <span class="va">brand_news</span> <span class="op">+</span> <span class="va">generic_gqv</span>,</span>
+<span>  <span class="va">generic_gqv</span> <span class="op">~</span> <span class="va">time</span>, latent <span class="op">=</span> <span class="st">"brand_news"</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/mmm_dag.html">check_controls</a></span><span class="op">(</span><span class="va">single</span>, controls <span class="op">=</span> <span class="st">"generic_gqv"</span><span class="op">)</span>            <span class="co"># Search: add bgqv</span></span>
+<span><span class="fu"><a href="../reference/mmm_dag.html">check_controls</a></span><span class="op">(</span><span class="va">single</span>, controls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"generic_gqv"</span>, <span class="st">"bgqv"</span><span class="op">)</span><span class="op">)</span>  <span class="co"># Video: bgqv is a bad control</span></span></code></pre></div>
+<p>The two-stage model splits the question. Stage 1 estimates Video’s
+total effect on <code>bgqv</code>. Stage 2 conditions on
+<code>bgqv</code> and estimates the other channels’ total effects and
+Video’s <em>direct</em> effect. Every one of those is identified by its
+stage’s controls:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/mmm_dag.html">check_controls</a></span><span class="op">(</span><span class="va">dag</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   stage    channel outcome     effect valid</span></span>
+<span><span class="co">#&gt; 1 mediator Video   bgqv        total  TRUE</span></span>
+<span><span class="co">#&gt; 2 kpi      Video   conversions direct TRUE</span></span>
+<span><span class="co">#&gt; 3 kpi      Search  conversions total  TRUE</span></span>
+<span><span class="co">#&gt; 4 kpi      Social  conversions total  TRUE</span></span></code></pre></div>
+<p><code><a href="../reference/mmm_dag.html">mmm_dag()</a></code> also accepts a <code><a href="../reference/funnel_config.html">funnel_config()</a></code>
+directly: <code>mmm_dag(cfg, bgqv ~ brand_news, ...)</code>.</p>
+</div>
+<div class="section level2">
 <h2 id="two-stages">Two stages<a class="anchor" aria-label="anchor" href="#two-stages"></a>
 </h2>
 <table class="table">
@@ -189,7 +239,7 @@ volume (<code>bgqv</code>) as the mediator, and generic category search
 (<code>generic_gqv</code>) as a control. Brand search also moves with
 brand “news” that no channel causes, which is what lets Stage 2 learn
 how much a brand search is worth.</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/Roeh-Marketing/meridianR" class="external-link">meridianR</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">funnel_sales</span><span class="op">)</span></span>
@@ -204,7 +254,7 @@ drives about 27% of conversions.</p>
 </h2>
 <p>A <code><a href="../reference/funnel_config.html">funnel_config()</a></code> records both stages, keeps their
 settings paired, and generates the whole script.</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cfg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/funnel_config.html">funnel_config</a></span><span class="op">(</span></span>
 <span>  kpi <span class="op">=</span> <span class="st">"conversions"</span>, mediator <span class="op">=</span> <span class="st">"bgqv"</span>, time <span class="op">=</span> <span class="st">"week"</span>, geo <span class="op">=</span> <span class="st">"geo"</span>,</span>
 <span>  channels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
@@ -249,7 +299,7 @@ indirect effect vanishes.</p>
 a mean of 30% and a 90% interval of about 9% to 56%. Base the numbers on
 brand studies or past models, and record where they came from in the
 scenario’s <code>notes</code>.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_prior_density.html">plot_prior_density</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>contribution_om <span class="op">=</span> <span class="fu"><a href="../reference/prior_constructors.html">prior_beta</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">7</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/Beta.html" class="external-link">qbeta</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.05</span>, <span class="fl">0.5</span>, <span class="fl">0.95</span><span class="op">)</span>, <span class="fl">3</span>, <span class="fl">7</span><span class="op">)</span></span></code></pre></div>
 </div>
@@ -262,7 +312,7 @@ conversions (Stage 2 <code>alpha_om</code>). The combined decay is the
 convolution of the two, so it can last up to both stages’
 <code>max_lag</code> added together. See what the priors imply before
 fitting:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/implied_funnel_adstock.html">plot_implied_funnel_adstock</a></span><span class="op">(</span></span>
 <span>  alpha_m  <span class="op">=</span> <span class="fu"><a href="../reference/prior_constructors.html">prior_uniform</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span>,   <span class="co"># Stage 1, Meridian's default</span></span>
 <span>  alpha_om <span class="op">=</span> <span class="fu"><a href="../reference/prior_constructors.html">prior_uniform</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span>,   <span class="co"># Stage 2, Meridian's default</span></span>
@@ -283,7 +333,7 @@ weekly variation.</p>
 <div class="section level2">
 <h2 id="check-the-priors-then-fit">Check the priors, then fit<a class="anchor" aria-label="anchor" href="#check-the-priors-then-fit"></a>
 </h2>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">models</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/config_model.html">config_model</a></span><span class="op">(</span><span class="va">cfg</span>, <span class="va">funnel_sales</span><span class="op">)</span>   <span class="co"># list(mediator = , kpi = ), unsampled</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/sample_prior.html">sample_prior</a></span><span class="op">(</span><span class="va">models</span><span class="op">$</span><span class="va">mediator</span>, n_draws <span class="op">=</span> <span class="fl">500</span>, seed <span class="op">=</span> <span class="fl">2025</span><span class="op">)</span></span>
@@ -297,7 +347,7 @@ weekly variation.</p>
 <p>If the prior split already looks implausible, for example an indirect
 ROI that can’t be told from zero, revisit <code>contribution_om</code>
 before spending minutes on MCMC.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw">for</span> <span class="op">(</span><span class="va">m</span> <span class="kw">in</span> <span class="va">models</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://generics.r-lib.org/reference/fit.html" class="external-link">fit</a></span><span class="op">(</span><span class="va">m</span>, prior_draws <span class="op">=</span> <span class="fl">500</span>, n_chains <span class="op">=</span> <span class="fl">4</span>, n_adapt <span class="op">=</span> <span class="fl">1000</span>, n_burnin <span class="op">=</span> <span class="fl">500</span>, n_keep <span class="op">=</span> <span class="fl">500</span>, seed <span class="op">=</span> <span class="fl">2025</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
@@ -307,7 +357,7 @@ before spending minutes on MCMC.</p>
 <div class="section level2">
 <h2 id="combine-the-stages">Combine the stages<a class="anchor" aria-label="anchor" href="#combine-the-stages"></a>
 </h2>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ff</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/full_funnel_analyzer.html">full_funnel_analyzer</a></span><span class="op">(</span><span class="va">models</span><span class="op">$</span><span class="va">kpi</span>, mediator_models <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>bgqv <span class="op">=</span> <span class="va">models</span><span class="op">$</span><span class="va">mediator</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">roi</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/full_funnel_analyzer.html">full_funnel_roi</a></span><span class="op">(</span><span class="va">ff</span>, confidence_level <span class="op">=</span> <span class="fl">0.9</span><span class="op">)</span></span>
@@ -316,7 +366,7 @@ before spending minutes on MCMC.</p>
 <span><span class="fu"><a href="../reference/full_funnel_analyzer.html">full_funnel_incremental</a></span><span class="op">(</span><span class="va">ff</span>, <span class="st">"indirect"</span>, use_kpi <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>   <span class="co"># extra conversions through brand search</span></span>
 <span><span class="va">indirect_draws</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/full_funnel_analyzer.html">full_funnel_incremental</a></span><span class="op">(</span><span class="va">ff</span>, <span class="st">"indirect"</span>, use_kpi <span class="op">=</span> <span class="cn">TRUE</span>, draws <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p>Compare the result with the truth:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">truth</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">funnel_sales</span>, <span class="st">"truth"</span><span class="op">)</span><span class="op">$</span><span class="va">effects</span></span>
@@ -342,7 +392,7 @@ brand effect a model without brand search gives it.</p>
 Stage 2 gives Video much longer carryover than Stage 1 did, Video’s
 remaining (direct) effect is soaking up lagged brand effects, and its
 remaining and total ROI are overstated.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span></span>
 <span>  stage1 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="fu"><a href="../reference/model_draws.html">model_draws</a></span><span class="op">(</span><span class="va">models</span><span class="op">$</span><span class="va">mediator</span>, <span class="st">"alpha_m"</span>, <span class="st">"posterior"</span><span class="op">)</span><span class="op">$</span><span class="va">value</span><span class="op">)</span>,</span>
 <span>  stage2 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="fu"><a href="../reference/model_draws.html">model_draws</a></span><span class="op">(</span><span class="va">models</span><span class="op">$</span><span class="va">kpi</span>, <span class="st">"alpha_m"</span>, <span class="st">"posterior"</span><span class="op">)</span>, <span class="va">media_channel</span> <span class="op">==</span> <span class="st">"Video"</span><span class="op">)</span><span class="op">$</span><span class="va">value</span><span class="op">)</span></span>

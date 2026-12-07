@@ -9,6 +9,8 @@
 
 ### Building a model
 
+- [Causal maps for choosing
+  controls](https://roeh-marketing.github.io/meridianR/articles/causal-maps.md):
 - [Fitting, diagnostics and comparing
   scenarios](https://roeh-marketing.github.io/meridianR/articles/fit-and-compare.md):
 - [Analyzing a fitted

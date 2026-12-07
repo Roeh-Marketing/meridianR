@@ -40,8 +40,10 @@ str(sales)
 ```
 
 If your data are wide (one column per geo, say), reshape them first, for
-example with `tidyr::pivot_longer()`. Time columns can be `Date`s; they
-are converted to ISO-8601 strings for Meridian.
+example with
+[`tidyr::pivot_longer()`](https://tidyr.tidyverse.org/reference/pivot_longer.html).
+Time columns can be `Date`s; they are converted to ISO-8601 strings for
+Meridian.
 
 ## Paid media in one call
 

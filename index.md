@@ -98,6 +98,15 @@ combined with
 (a wrapper around Meridian’s own `AnalyzerFullFunnel`) into direct and
 indirect (through brand search) effects for each channel.
 
+Not sure which controls belong in the model? Write your causal
+assumptions as a DAG with
+[`mmm_dag()`](https://roeh-marketing.github.io/meridianR/reference/mmm_dag.md)
+and let
+[`check_controls()`](https://roeh-marketing.github.io/meridianR/reference/mmm_dag.md)
+flag mediators, colliders and missing confounders (it needs `dagitty`);
+see [Causal maps for choosing
+controls](https://roeh-marketing.github.io/meridianR/articles/causal-maps.html).
+
 ## Exploring priors before fitting
 
 The `prior_*()` constructors return plain R objects, so priors can be

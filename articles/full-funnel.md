@@ -26,6 +26,68 @@ rises with brand interest. Put it in as a control and Video’s effect
 *through* brand search is “controlled away”, so Video is under-credited.
 Neither model separates direct from indirect effects.
 
+## What the causal map says
+
+A causal map makes the argument precise (see [Causal maps for choosing
+controls](https://roeh-marketing.github.io/meridianR/articles/causal-maps.md)).
+Write down the assumptions; for `funnel_sales` they hold by
+construction:
+
+``` r
+
+dag <- mmm_dag(
+  kpi = "conversions", channels = c("Video", "Search", "Social"), controls = "generic_gqv",
+  mediator = "bgqv", mediator_channels = "Video", mediator_controls = "generic_gqv",
+  bgqv ~ brand_news, Search ~ brand_news + generic_gqv, generic_gqv ~ time,
+  latent = "brand_news"   # brand "news" (PR, word of mouth) is unobserved
+)
+ggdag::ggdag(dag, text = FALSE, use_labels = "name") + ggdag::theme_dag()
+
+dagitty::adjustmentSets(dag, exposure = "Video", outcome = "conversions")
+#> {}
+dagitty::adjustmentSets(dag, exposure = "Search", outcome = "conversions")
+#> { Video, bgqv, generic_gqv, time }
+```
+
+Video’s total effect needs no adjustment for `bgqv`, and must not have
+one: `bgqv` is the path Video works through. Search’s effect needs
+`bgqv`, because brand interest drives both Search spend and conversions.
+It also needs Video, because `bgqv` is caused by Video too. A
+single-stage model is one regression, so it can’t satisfy both, and
+[`check_controls()`](https://roeh-marketing.github.io/meridianR/reference/mmm_dag.md)
+shows the two tempting versions each fail for one channel:
+
+``` r
+
+single <- mmm_dag(
+  kpi = "conversions", channels = c("Video", "Search", "Social"), controls = c("generic_gqv", "bgqv"),
+  bgqv ~ Video + brand_news + generic_gqv + time, Search ~ brand_news + generic_gqv,
+  generic_gqv ~ time, latent = "brand_news"
+)
+check_controls(single, controls = "generic_gqv")            # Search: add bgqv
+check_controls(single, controls = c("generic_gqv", "bgqv"))  # Video: bgqv is a bad control
+```
+
+The two-stage model splits the question. Stage 1 estimates Video’s total
+effect on `bgqv`. Stage 2 conditions on `bgqv` and estimates the other
+channels’ total effects and Video’s *direct* effect. Every one of those
+is identified by its stage’s controls:
+
+``` r
+
+check_controls(dag)
+#>   stage    channel outcome     effect valid
+#> 1 mediator Video   bgqv        total  TRUE
+#> 2 kpi      Video   conversions direct TRUE
+#> 3 kpi      Search  conversions total  TRUE
+#> 4 kpi      Social  conversions total  TRUE
+```
+
+[`mmm_dag()`](https://roeh-marketing.github.io/meridianR/reference/mmm_dag.md)
+also accepts a
+[`funnel_config()`](https://roeh-marketing.github.io/meridianR/reference/funnel_config.md)
+directly: `mmm_dag(cfg, bgqv ~ brand_news, ...)`.
+
 ## Two stages
 
 |  | Stage 1: mediator model | Stage 2: KPI model |

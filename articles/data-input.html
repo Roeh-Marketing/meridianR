@@ -46,6 +46,7 @@
     <li><a class="dropdown-item" href="../articles/data-input.html">Mapping your data</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Building a model</h6></li>
+    <li><a class="dropdown-item" href="../articles/causal-maps.html">Causal maps for choosing controls</a></li>
     <li><a class="dropdown-item" href="../articles/fit-and-compare.html">Fitting, diagnostics and comparing scenarios</a></li>
     <li><a class="dropdown-item" href="../articles/analysis.html">Analyzing a fitted model</a></li>
     <li><a class="dropdown-item" href="../articles/configurations.html">Configurations and reproducible scripts</a></li>
@@ -131,7 +132,7 @@ execution, and a price index.</p>
 <span><span class="co">#&gt;  $ search_clicks : num  66323 66987 74106 89758 83423 ...</span></span>
 <span><span class="co">#&gt;  $ price_index   : num  107.7 96 102.6 94.4 98.3 ...</span></span></code></pre></div>
 <p>If your data are wide (one column per geo, say), reshape them first,
-for example with <code>tidyr::pivot_longer()</code>. Time columns can be
+for example with <code><a href="https://tidyr.tidyverse.org/reference/pivot_longer.html" class="external-link">tidyr::pivot_longer()</a></code>. Time columns can be
 <code>Date</code>s; they are converted to ISO-8601 strings for
 Meridian.</p>
 </div>

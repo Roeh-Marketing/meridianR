@@ -3,6 +3,7 @@
 <url><loc>https://roeh-marketing.github.io/meridianR/LICENSE-text.html</loc></url>
 <url><loc>https://roeh-marketing.github.io/meridianR/LICENSE.html</loc></url>
 <url><loc>https://roeh-marketing.github.io/meridianR/articles/analysis.html</loc></url>
+<url><loc>https://roeh-marketing.github.io/meridianR/articles/causal-maps.html</loc></url>
 <url><loc>https://roeh-marketing.github.io/meridianR/articles/choosing-priors.html</loc></url>
 <url><loc>https://roeh-marketing.github.io/meridianR/articles/coding-assistants.html</loc></url>
 <url><loc>https://roeh-marketing.github.io/meridianR/articles/configurations.html</loc></url>
@@ -48,6 +49,7 @@
 <url><loc>https://roeh-marketing.github.io/meridianR/reference/meridian_config.html</loc></url>
 <url><loc>https://roeh-marketing.github.io/meridianR/reference/meridian_model.html</loc></url>
 <url><loc>https://roeh-marketing.github.io/meridianR/reference/meridian_version.html</loc></url>
+<url><loc>https://roeh-marketing.github.io/meridianR/reference/mmm_dag.html</loc></url>
 <url><loc>https://roeh-marketing.github.io/meridianR/reference/model_draws.html</loc></url>
 <url><loc>https://roeh-marketing.github.io/meridianR/reference/model_report.html</loc></url>
 <url><loc>https://roeh-marketing.github.io/meridianR/reference/model_spec.html</loc></url>

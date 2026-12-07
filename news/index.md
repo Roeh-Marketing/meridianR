@@ -103,6 +103,18 @@ Initial development release (data and modeling core).
   [`funnel_config()`](https://roeh-marketing.github.io/meridianR/reference/funnel_config.md).
   Learn mode marks the simulation truth for `funnel_sales`.
 
+- New
+  [`mmm_dag()`](https://roeh-marketing.github.io/meridianR/reference/mmm_dag.md)
+  and
+  [`check_controls()`](https://roeh-marketing.github.io/meridianR/reference/mmm_dag.md):
+  write the causal assumptions behind a model as a DAG (dagitty), and
+  check channel by channel whether the controls, other channels and time
+  baseline the model conditions on identify each effect, flagging
+  mediators and colliders used as controls and missing confounders.
+  Full-funnel configurations are checked per stage. New article “Causal
+  maps for choosing controls”, and causal-map sections in both learning
+  scripts and the full-funnel article. dagitty and ggdag are suggested.
+
 - The pkgdown site has articles on mapping data, the prior workbench
   (including full-funnel mode), prior checks, fitting and comparing
   scenarios, configurations, full-funnel models, the Python environment,

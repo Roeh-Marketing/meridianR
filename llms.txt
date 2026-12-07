@@ -98,6 +98,15 @@ combined with
 (a wrapper around Meridian’s own `AnalyzerFullFunnel`) into direct and
 indirect (through brand search) effects for each channel.
 
+Not sure which controls belong in the model? Write your causal
+assumptions as a DAG with
+[`mmm_dag()`](https://roeh-marketing.github.io/meridianR/reference/mmm_dag.md)
+and let
+[`check_controls()`](https://roeh-marketing.github.io/meridianR/reference/mmm_dag.md)
+flag mediators, colliders and missing confounders (it needs `dagitty`);
+see [Causal maps for choosing
+controls](https://roeh-marketing.github.io/meridianR/articles/causal-maps.html).
+
 ## Exploring priors before fitting
 
 The `prior_*()` constructors return plain R objects, so priors can be
@@ -306,6 +315,15 @@ Inspect priors and check what they imply before fitting.
 - [`run_prior_workbench()`](https://roeh-marketing.github.io/meridianR/reference/run_prior_workbench.md)
   : Launch the prior workbench
 
+## Causal maps
+
+Write down causal assumptions as a DAG and check which controls the
+model should include.
+
+- [`mmm_dag()`](https://roeh-marketing.github.io/meridianR/reference/mmm_dag.md)
+  [`check_controls()`](https://roeh-marketing.github.io/meridianR/reference/mmm_dag.md)
+  : Causal maps for choosing MMM controls
+
 ## Configurations
 
 Record prior scenarios, save them, and generate reproducible code.
@@ -419,6 +437,8 @@ ggplot2-native charts and Meridian’s HTML summary.
 
 ### Building a model
 
+- [Causal maps for choosing
+  controls](https://roeh-marketing.github.io/meridianR/articles/causal-maps.md):
 - [Fitting, diagnostics and comparing
   scenarios](https://roeh-marketing.github.io/meridianR/articles/fit-and-compare.md):
 - [Analyzing a fitted

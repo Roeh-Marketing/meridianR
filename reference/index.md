@@ -109,6 +109,15 @@ Inspect priors and check what they imply before fitting.
 - [`run_prior_workbench()`](https://roeh-marketing.github.io/meridianR/reference/run_prior_workbench.md)
   : Launch the prior workbench
 
+## Causal maps
+
+Write down causal assumptions as a DAG and check which controls the
+model should include.
+
+- [`mmm_dag()`](https://roeh-marketing.github.io/meridianR/reference/mmm_dag.md)
+  [`check_controls()`](https://roeh-marketing.github.io/meridianR/reference/mmm_dag.md)
+  : Causal maps for choosing MMM controls
+
 ## Configurations
 
 Record prior scenarios, save them, and generate reproducible code.
