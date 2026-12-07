@@ -162,3 +162,17 @@ test_that("prior plots build without Python", {
   }
   expect_error(plot_implied_hill(prior_lognormal(0, 1), truth = c(1, 2)), "channel")
 })
+
+test_that("known curves stay separate lines when a shared prior has one panel", {
+  dashed_groups <- function(p) {
+    b <- ggplot2::ggplot_build(p)
+    i <- which(vapply(b$plot$layers, function(l) identical(l$aes_params$linetype, "dashed"), logical(1)))
+    length(unique(b$data[[i]]$group))
+  }
+  adstock <- plot_implied_adstock(prior_uniform(0, 1), max_lag = 8,
+                                  truth = c(TV = 0.55, Search = 0.30), seed = 1)
+  expect_equal(dashed_groups(adstock), 2L)
+  hill <- plot_implied_hill(prior_truncated_normal(0.8, 0.8, 0.1, 10), seed = 1,
+                            truth = data.frame(channel = c("TV", "Search"), ec = c(0.8, 0.6), slope = c(1.3, 1.1)))
+  expect_equal(dashed_groups(hill), 2L)
+})

@@ -285,12 +285,14 @@ plot_implied_adstock <- function(alpha, max_lag = 8L, decay = "geometric", norma
       dec <- decay_by_channel$decay[match(ch, decay_by_channel$channel)]
       if (is.na(dec)) dec <- decay_by_channel$decay[[1]]
       w <- adstock_weights(tf$alpha[[i]], max_lag = max_lag, decay = dec, normalize = normalize)
-      data.frame(channel = ch, lag = seq_along(w) - 1L, weight = unname(w))
+      data.frame(channel = ch, curve = ch, lag = seq_along(w) - 1L, weight = unname(w))
     }))
     curves <- curves[curves$channel %in% d$channel | all(d$channel == "all"), ]
     if (all(d$channel == "all")) curves$channel <- "all"
     curves$channel <- factor(curves$channel, levels = levels(d$channel))
-    p <- p + geom_line(data = curves, aes(x = .data$lag, y = .data$weight),
+    # One dashed line per known curve, also when a shared prior puts them in
+    # one panel.
+    p <- p + geom_line(data = curves, aes(x = .data$lag, y = .data$weight, group = .data$curve),
                        linetype = "dashed", colour = "grey20")
   }
   p +
@@ -321,14 +323,14 @@ plot_implied_hill <- function(ec, slope = prior_deterministic(1),
   if (!is.null(tf)) {
     curves <- do.call(rbind, lapply(seq_len(nrow(tf)), function(i) {
       data.frame(
-        channel = tf$channel[[i]], media_units = media_units,
+        channel = tf$channel[[i]], curve = tf$channel[[i]], media_units = media_units,
         value = hill_saturation(media_units, tf$ec[[i]], tf$slope[[i]])
       )
     }))
     if (all(d$channel == "all")) curves$channel <- "all"
     curves <- curves[curves$channel %in% d$channel, ]
     curves$channel <- factor(curves$channel, levels = levels(d$channel))
-    p <- p + geom_line(data = curves, aes(x = .data$media_units, y = .data$value),
+    p <- p + geom_line(data = curves, aes(x = .data$media_units, y = .data$value, group = .data$curve),
                        linetype = "dashed", colour = "grey20")
   }
   if (!is.null(observed)) {
