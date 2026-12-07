@@ -9,6 +9,7 @@ run_prior_workbench(
   config = NULL,
   learn = FALSE,
   funnel = NULL,
+  python = NULL,
   launch.browser = interactive()
 )
 }
@@ -28,6 +29,13 @@ found.}
 \item{funnel}{Start in full-funnel mode? Defaults to \code{TRUE} for a
 \code{\link[=funnel_config]{funnel_config()}} and otherwise to whether the data has a recognizable
 mediator column (such as \code{bgqv}).}
+
+\item{python}{Optional Python environment with Meridian for the prior
+checks: a virtualenv name, a venv or uv project folder, or a Python
+executable, as in \code{\link[=use_meridian_env]{use_meridian_env()}}. Bound before the app starts; it
+must be the Python already running if Python has started in this session.
+To set it once for every session, use \code{options(meridianR.python = )} or
+\code{MERIDIANR_PYTHON} instead.}
 
 \item{launch.browser}{Whether to open the app in a browser. Defaults to
 \code{interactive()}.}
@@ -58,7 +66,10 @@ simulation's Hill curve is defined on spend rather than Meridian's media
 units.
 
 The prior checks start Python and Meridian the first time they run, which
-takes 10 to 30 seconds. Everything else in the app is pure R.
+takes 10 to 30 seconds. Everything else in the app is pure R. They use the
+environment from \code{\link[=install_meridian]{install_meridian()}} unless you pass \code{python} or configure
+another one (see \code{\link[=use_meridian_env]{use_meridian_env()}}); the Prior check tab shows which
+Python is in use.
 
 \strong{Full-funnel mode.} Choose "Full funnel" on the Data tab (or pass
 \code{funnel = TRUE}, or a \code{\link[=funnel_config]{funnel_config()}}) to set up Meridian's two-stage
@@ -79,6 +90,9 @@ writeLines(config_code(cfg), "mmm.R")
 
 # Full funnel, on the simulated branded-search data
 ff <- run_prior_workbench(funnel = TRUE, learn = TRUE)
+
+# Meridian installed in a uv environment
+cfg <- run_prior_workbench(python = "~/project/.venv")
 }
 }
 \seealso{

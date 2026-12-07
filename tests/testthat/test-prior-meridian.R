@@ -128,7 +128,7 @@ test_that("config_model() and generated code run against Meridian", {
   expect_identical(prior_table(mmm, "contribution_m")$distribution, "Beta")
 
   code <- unclass(config_code(cfg, sections = c("data", "prior_check")))
-  code <- setdiff(code, c("reticulate::use_virtualenv(\"r-meridian\", required = TRUE)", "library(meridianR)"))
+  code <- setdiff(code, c("use_meridian_env()", "library(meridianR)"))
   env <- new.env(parent = asNamespace("meridianR"))
   env$toy <- toy
   suppressWarnings(eval(parse(text = code), envir = env))

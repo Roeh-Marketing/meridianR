@@ -53,6 +53,14 @@ Initial development release (data and modeling core).
   and splits each channel's prior ROI into indirect and remaining parts;
   Compare shows either stage and the compounded carryover. Done returns a
   `funnel_config()`. Learn mode marks the simulation truth for `funnel_sales`.
+* New `use_meridian_env()` points meridianR at any Python environment with
+  Meridian: a virtualenv name, a venv or uv project folder, or a Python
+  executable. Set `options(meridianR.python = )` or `MERIDIANR_PYTHON` to bind
+  it automatically when meridianR loads. `run_prior_workbench(python = )` uses
+  it for the app's prior checks, and the Prior check tab shows the Python in
+  use. Generated scripts now start with `use_meridian_env()` instead of a
+  hard-coded `r-meridian` line, so they run unchanged on machines set up
+  differently.
 * New `mmm_dag()` and `check_controls()`: write the causal assumptions behind a
   model as a DAG (dagitty), and check channel by channel whether the controls,
   other channels and time baseline the model conditions on identify each

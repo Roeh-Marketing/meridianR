@@ -138,8 +138,10 @@ config_code <- function(cfg, scenarios = NULL, sections = c("data", "prior_check
     input_call <- rlang::call2("as_meridian_input", quote(data), !!!config_input_args(cfg))
     lines <- c(lines,
       "",
-      "reticulate::use_virtualenv(\"r-meridian\", required = TRUE)",
       "library(meridianR)",
+      "# Binds this machine's Meridian environment: options(meridianR.python) or",
+      "# MERIDIANR_PYTHON if set, else the \"r-meridian\" virtualenv.",
+      "use_meridian_env()",
       "meridian_version()  # record the Meridian release used",
       "",
       data_lines(cfg, data_expr),

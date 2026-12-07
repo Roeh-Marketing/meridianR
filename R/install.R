@@ -278,17 +278,156 @@ ensure_meridian <- function(call = rlang::caller_env()) {
   }
 
   msg <- c("Meridian could not be imported.", "i" = "Active Python: {active}.")
-  if (reticulate::virtualenv_exists(venv)) {
+  configured <- configured_meridian_env()
+  if (!is.null(configured)) {
+    msg <- c(
+      msg,
+      "i" = "This machine is configured to use {.val {configured}} (option {.code meridianR.python} or {.envvar MERIDIANR_PYTHON}).",
+      ">" = "Check that Meridian is installed there, or restart R and call {.code meridianR::use_meridian_env()} before anything else uses Python."
+    )
+  } else if (reticulate::virtualenv_exists(venv)) {
     msg <- c(
       msg,
       "i" = "Meridian is installed in the {.val {venv}} environment, but a different Python is active.",
-      ">" = "Restart R, then run {.code reticulate::use_virtualenv(\"{venv}\", required = TRUE)} before anything else -- or set your IDE's Python interpreter to that environment."
+      ">" = "Restart R, then run {.code meridianR::use_meridian_env(\"{venv}\")} before anything else -- or set your IDE's Python interpreter to that environment."
     )
   } else {
     msg <- c(
       msg,
-      "i" = "Install it with {.run meridianR::install_meridian()}, or point reticulate at an existing environment with {.fn reticulate::use_virtualenv} and restart R."
+      "i" = "Install it with {.run meridianR::install_meridian()}, or use an existing environment (such as a uv {.file .venv}): restart R and call {.code meridianR::use_meridian_env(\"path/to/.venv\")}, or set {.code options(meridianR.python = )} in your {.file .Rprofile}."
     )
   }
   cli::cli_abort(msg, call = call)
+}
+
+# ---- Choosing the Python environment --------------------------------------------
+
+# The environment the user configured for this machine, if any: the
+# `meridianR.python` option, else the MERIDIANR_PYTHON environment variable.
+configured_meridian_env <- function() {
+  opt <- getOption("meridianR.python")
+  if (is_string(opt)) return(opt)
+  env <- Sys.getenv("MERIDIANR_PYTHON", unset = "")
+  if (nzchar(env)) env else NULL
+}
+
+# An absolute path that keeps the last component as given. A venv's
+# bin/python is a symlink to the base interpreter, and Python only knows it is
+# in the venv when started through the link, so the link must not be resolved.
+abs_python_path <- function(path) {
+  file.path(normalizePath(dirname(path.expand(path)), mustWork = TRUE), basename(path))
+}
+
+# A Python executable from a virtualenv name, a venv folder, a uv project
+# folder (with .venv/), or an executable path.
+resolve_meridian_python <- function(env, call = rlang::caller_env()) {
+  if (!is_string(env)) cli::cli_abort("{.arg env} must be a single string.", call = call)
+  path <- path.expand(env)
+  if (file.exists(path) && !dir.exists(path)) {
+    return(abs_python_path(path))
+  }
+  if (dir.exists(path) && dir.exists(file.path(path, ".venv")) &&
+      !file.exists(file.path(path, "pyvenv.cfg"))) {
+    path <- file.path(path, ".venv")
+  }
+  python <- tryCatch(
+    reticulate::virtualenv_python(if (dir.exists(path)) normalizePath(path) else env),
+    error = function(e) NULL
+  )
+  if (is.null(python) || !file.exists(python)) {
+    cli::cli_abort(c(
+      "Can't find a Python environment at {.val {env}}.",
+      "i" = "Give a virtualenv name (such as {.val r-meridian}), a venv folder (such as {.file ~/project/.venv}), a uv project folder that contains {.file .venv}, or the path to a Python executable.",
+      "i" = "For a conda environment, use {.fn reticulate::use_condaenv} instead."
+    ), call = call)
+  }
+  abs_python_path(python)
+}
+
+same_python <- function(a, b) {
+  norm <- function(p) tryCatch(abs_python_path(p), error = function(e) path.expand(p))
+  identical(norm(a), norm(b))
+}
+
+#' Use a specific Python environment for Meridian
+#'
+#' Points meridianR (through reticulate) at the Python environment that has
+#' Meridian installed. Call it at the start of a session, before anything else
+#' uses Python, or pass the same value to `run_prior_workbench(python = )`.
+#'
+#' Any environment works, including one created with uv:
+#'
+#' ```sh
+#' uv venv --python 3.12 ~/project/.venv
+#' uv pip install --python ~/project/.venv "google-meridian[schema]==2.2.1"
+#' ```
+#'
+#' To use it in every session without calling this function, set
+#' `options(meridianR.python = "~/project/.venv")` in your `.Rprofile`, or
+#' `MERIDIANR_PYTHON=~/project/.venv` in your `.Renviron`. meridianR binds it
+#' when the package loads.
+#'
+#' reticulate can only start one Python per R session. If a different Python is
+#' already running, `use_meridian_env()` errors: restart R and call it first.
+#'
+#' @param env A virtualenv name (such as `"r-meridian"`), a venv folder (such
+#'   as `"~/project/.venv"`), a uv project folder that contains `.venv`, or the
+#'   path to a Python executable. `NULL` (the default) uses, in order, the
+#'   `meridianR.python` option, the `MERIDIANR_PYTHON` environment variable,
+#'   and the `r-meridian` virtualenv from [install_meridian()]. If none is set,
+#'   reticulate's automatic environment with Meridian is used.
+#' @param required Passed to [reticulate::use_python()]: with `TRUE`, fail
+#'   instead of falling back to another Python.
+#'
+#' @return The path of the Python executable, invisibly (`NULL` when
+#'   reticulate's automatic environment is used).
+#' @seealso [install_meridian()], [run_prior_workbench()]
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' use_meridian_env("~/project/.venv")       # a uv or venv environment
+#' use_meridian_env("r-meridian")            # the install_meridian() default
+#' use_meridian_env()                        # whatever this machine is configured to use
+#' run_prior_workbench(python = "~/project/.venv")
+#' }
+use_meridian_env <- function(env = NULL, required = TRUE) {
+  if (!is_flag(required)) cli::cli_abort("{.arg required} must be TRUE or FALSE.")
+  env <- env %||% configured_meridian_env()
+  if (is.null(env)) {
+    venv <- getOption("meridianR.virtualenv", default = "r-meridian")
+    if (nzchar(venv) && reticulate::virtualenv_exists(venv)) {
+      env <- venv
+    } else {
+      cli::cli_inform(c("i" = "No Meridian environment is configured; reticulate's automatic environment will be used."))
+      return(invisible(NULL))
+    }
+  }
+  python <- resolve_meridian_python(env)
+  if (reticulate::py_available(initialize = FALSE)) {
+    active <- reticulate::py_config()$python
+    if (same_python(active, python)) return(invisible(python))
+    cli::cli_abort(c(
+      "Python is already running from another environment.",
+      "i" = "Active: {.file {active}}.",
+      "i" = "Requested: {.file {python}}.",
+      ">" = "Restart R and call {.code meridianR::use_meridian_env({deparse(env)})} before anything else uses Python, or set {.code options(meridianR.python = {deparse(env)})} in your {.file .Rprofile}."
+    ))
+  }
+  reticulate::use_python(python, required = required)
+  options(meridianR.python = python)
+  invisible(python)
+}
+
+# A short description of the Python meridianR will use or is using, for
+# messages and the workbench.
+meridian_python_label <- function() {
+  if (reticulate::py_available(initialize = FALSE)) {
+    return(tryCatch(reticulate::py_config()$python, error = function(e) "unknown"))
+  }
+  env <- configured_meridian_env()
+  if (!is.null(env)) return(env)
+  venv <- getOption("meridianR.virtualenv", default = "r-meridian")
+  if (nzchar(venv) && reticulate::virtualenv_exists(venv)) return(venv)
+  "reticulate's automatic environment"
 }

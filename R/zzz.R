@@ -10,13 +10,24 @@
     Sys.setenv(MERIDIAN_BACKEND = tolower(backend))
   }
 
-  # Prefer a persistent environment created by install_meridian(). If it exists,
-  # hint reticulate to use it (this only records a preference; Python is not
-  # started here).
+  # Prefer, in order: an environment configured for this machine
+  # (options(meridianR.python = ) or MERIDIANR_PYTHON, e.g. a uv .venv), then
+  # the persistent environment created by install_meridian(). These calls only
+  # record a preference; Python is not started here, and RETICULATE_PYTHON
+  # still takes precedence inside reticulate.
+  has_meridian_env <- FALSE
+  configured <- configured_meridian_env()
+  if (!is.null(configured)) {
+    python <- tryCatch(resolve_meridian_python(configured), error = function(e) NULL)
+    if (!is.null(python)) {
+      try(reticulate::use_python(python, required = FALSE), silent = TRUE)
+      has_meridian_env <- TRUE
+    }
+  }
   venv <- getOption("meridianR.virtualenv", default = "r-meridian")
-  has_meridian_env <- nzchar(venv) && reticulate::virtualenv_exists(venv)
-  if (has_meridian_env) {
+  if (!has_meridian_env && nzchar(venv) && reticulate::virtualenv_exists(venv)) {
     try(reticulate::use_virtualenv(venv, required = FALSE), silent = TRUE)
+    has_meridian_env <- TRUE
   }
 
   # Declare the Python dependency for reticulate's automatic environment only
@@ -47,6 +58,25 @@
   # interpreter other than the Meridian environment -- a common cause of
   # "another version of Python has already been initialized" errors, e.g. when
   # an IDE selects a different interpreter.
+  configured <- configured_meridian_env()
+  if (!is.null(configured)) {
+    python <- tryCatch(resolve_meridian_python(configured), error = function(e) NULL)
+    if (is.null(python)) {
+      packageStartupMessage(sprintf(
+        "meridianR: the configured Python environment '%s' (meridianR.python / MERIDIANR_PYTHON) was not found.",
+        configured
+      ))
+    } else {
+      rp <- Sys.getenv("RETICULATE_PYTHON", unset = "")
+      if (nzchar(rp) && !same_python(rp, python)) {
+        packageStartupMessage(sprintf(
+          "meridianR: RETICULATE_PYTHON ('%s') overrides the configured environment '%s'.",
+          rp, configured
+        ))
+      }
+    }
+    return(invisible())
+  }
   venv <- getOption("meridianR.virtualenv", default = "r-meridian")
   rp <- Sys.getenv("RETICULATE_PYTHON", unset = "")
   if (nzchar(rp) && !grepl(venv, rp, fixed = TRUE) &&

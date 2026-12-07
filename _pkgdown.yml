@@ -37,6 +37,7 @@ reference:
   desc: Provision Meridian's Python dependencies and select a backend.
   contents:
   - install_meridian
+  - use_meridian_env
   - use_backend
   - meridian_available
   - meridian_version

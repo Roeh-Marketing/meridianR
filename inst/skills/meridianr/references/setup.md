@@ -31,6 +31,13 @@ library(meridianR)
 - In RStudio you can instead select the `r-meridian` virtualenv under
   Tools > Global Options > Python.
 - `reticulate::py_config()` shows which Python is active.
+- Meridian in another environment (a uv or venv folder): call
+  `use_meridian_env("~/project/.venv")` first instead, or set
+  `options(meridianR.python = "~/project/.venv")` in `.Rprofile` (or
+  `MERIDIANR_PYTHON` in `.Renviron`) so it is bound when meridianR loads.
+  `run_prior_workbench(python = "~/project/.venv")` does the same for the app.
+  Generated scripts start with `use_meridian_env()`, which uses the option, the
+  variable, then `r-meridian`.
 - `meridian_available()` imports Meridian, which starts Python. Don't call it
   where Python should not start yet (for example while an app is loading).
 

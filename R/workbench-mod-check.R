@@ -52,6 +52,7 @@
   res$scenario <- scenario
   res$check <- cfg$check
   res$meridian_version <- tryCatch(as.character(meridian_version()), error = function(e) NA_character_)
+  res$python <- tryCatch(reticulate::py_config()$python, error = function(e) NULL)
   res
 }
 
@@ -61,6 +62,7 @@
   out <- res$stages[[stage]]
   out$check <- res$check
   out$meridian_version <- res$meridian_version
+  out$python <- res$python
   out
 }
 
@@ -177,7 +179,9 @@
 
     output$python_note <- shiny::renderUI({
       if (python_started()) return(NULL)
-      shiny::p(class = "wb-hint mt-2", "The first check starts Python and Meridian, which takes 10 to 30 seconds.")
+      shiny::p(class = "wb-hint mt-2",
+        "The first check starts Python and Meridian, which takes 10 to 30 seconds. Python: ",
+        shiny::tags$code(meridian_python_label()), ".")
     })
 
     stage <- shiny::reactive(if (isTRUE(mapping()$funnel)) input$stage %||% "kpi" else "kpi")
@@ -212,6 +216,7 @@
         class = if (stale()) "alert alert-warning" else "alert alert-success",
         if (stale()) "The settings changed since this check. Run it again to update. " else NULL,
         sprintf("%d prior draws, seed %s, Meridian %s.", r$check$n_draws, r$check$seed %||% "random", r$meridian_version),
+        if (!is.null(r$python)) shiny::span(" Python: ", shiny::tags$code(r$python), "."),
         if (changed) sprintf(" Meridian changed %d configured prior%s; see Effective priors.", changed, if (changed > 1) "s" else "")
       )
     })

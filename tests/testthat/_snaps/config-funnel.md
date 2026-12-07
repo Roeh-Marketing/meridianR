@@ -8,8 +8,10 @@
       # Stage 1 models bgqv (the mediator); Stage 2 models conversions with bgqv as linear organic media.
       # Full-funnel analysis needs Meridian 2.2 or later.
       
-      reticulate::use_virtualenv("r-meridian", required = TRUE)
       library(meridianR)
+      # Binds this machine's Meridian environment: options(meridianR.python) or
+      # MERIDIANR_PYTHON if set, else the "r-meridian" virtualenv.
+      use_meridian_env()
       meridian_version()  # record the Meridian release used
       
       data <- meridianR::funnel_sales

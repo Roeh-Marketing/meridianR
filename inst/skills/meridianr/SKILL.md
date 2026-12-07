@@ -17,8 +17,9 @@ R; Meridian runs the model in Python.
 
 1. **Bind Python first.** In a fresh session, run
    `reticulate::use_virtualenv("r-meridian", required = TRUE)` before anything
-   touches Python. reticulate binds one interpreter per session; if the wrong one
-   started, restart R instead of retrying.
+   touches Python, or `use_meridian_env("path/to/.venv")` when Meridian lives in
+   another environment (such as a uv `.venv`). reticulate binds one interpreter
+   per session; if the wrong one started, restart R instead of retrying.
 2. **Use exported functions.** Never call `meridianR:::` internals. If no wrapper
    exists, use the `meridian` module handle (for example `meridian$constants`),
    the package's documented escape hatch.

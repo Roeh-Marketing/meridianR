@@ -148,7 +148,9 @@ for what it covers and how to install it.
 
 Meridian needs Python 3.11--3.13 and supports Meridian 1.7.1 through 2.2.1.
 In each session, run `reticulate::use_virtualenv("r-meridian", required = TRUE)`
-before anything else touches Python. See
+before anything else touches Python. If Meridian lives in another environment,
+such as a uv `.venv`, use `use_meridian_env("path/to/.venv")` instead, or set
+`options(meridianR.python = )` once in your `.Rprofile`. See
 [Python environment and backends](https://roeh-marketing.github.io/meridianR/articles/python-setup.html) for version pinning,
 choosing a backend, fixing the "another version of Python has already been
 initialized" error, and how Meridian's Python warnings appear in R.

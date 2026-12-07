@@ -20,7 +20,10 @@
 #' units.
 #'
 #' The prior checks start Python and Meridian the first time they run, which
-#' takes 10 to 30 seconds. Everything else in the app is pure R.
+#' takes 10 to 30 seconds. Everything else in the app is pure R. They use the
+#' environment from [install_meridian()] unless you pass `python` or configure
+#' another one (see [use_meridian_env()]); the Prior check tab shows which
+#' Python is in use.
 #'
 #' **Full-funnel mode.** Choose "Full funnel" on the Data tab (or pass
 #' `funnel = TRUE`, or a [funnel_config()]) to set up Meridian's two-stage
@@ -42,6 +45,12 @@
 #'   configuration's `"package:"` or `"file:"` data source is used if it can be
 #'   found.
 #' @param learn Start in learn mode?
+#' @param python Optional Python environment with Meridian for the prior
+#'   checks: a virtualenv name, a venv or uv project folder, or a Python
+#'   executable, as in [use_meridian_env()]. Bound before the app starts; it
+#'   must be the Python already running if Python has started in this session.
+#'   To set it once for every session, use `options(meridianR.python = )` or
+#'   `MERIDIANR_PYTHON` instead.
 #' @param funnel Start in full-funnel mode? Defaults to `TRUE` for a
 #'   [funnel_config()] and otherwise to whether the data has a recognizable
 #'   mediator column (such as `bgqv`).
@@ -62,9 +71,12 @@
 #'
 #' # Full funnel, on the simulated branded-search data
 #' ff <- run_prior_workbench(funnel = TRUE, learn = TRUE)
+#'
+#' # Meridian installed in a uv environment
+#' cfg <- run_prior_workbench(python = "~/project/.venv")
 #' }
 run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE, funnel = NULL,
-                                launch.browser = interactive()) {
+                                python = NULL, launch.browser = interactive()) {
   rlang::check_installed(c("shiny", "bslib"), version = c("1.8.1", "0.9.0"),
                          reason = "to run the prior workbench.")
   if (is.character(config)) config <- read_config(config)
@@ -76,6 +88,9 @@ run_prior_workbench <- function(data = NULL, config = NULL, learn = FALSE, funne
   if (isTRUE(funnel) && !is.null(config) && !inherits(config, "meridian_funnel_config")) {
     cli::cli_abort("{.arg config} is a single-stage configuration; leave {.arg funnel} unset or use a {.fn funnel_config}.")
   }
+  # Bind the requested environment before the app (and Python) starts, so a
+  # mismatch fails here rather than inside the app.
+  if (!is.null(python)) use_meridian_env(python)
 
   data_expr <- substitute(data)
   source <- NULL
